@@ -30,6 +30,7 @@
   - pages without `loading.tsx`, `error.tsx` or metadata.
 
   Each hit was read in context.
+
 - The uncommitted annual billing and refunds change on `feat/annual-billing` was read line by line. It is the largest and newest code in the repo.
 - Everything in the 2026-11-28 report is marked fixed and was not re-reported.
 
@@ -63,7 +64,7 @@ alter table public.subscriptions
 const period = row.current_period_end.substring(0, 10);
 if (row.renewal_reminder_sent_for === period) continue; // select this column too
 
-const result = await sendBillingNotice(admin, { /* … */ });
+const result = await sendBillingNotice(admin, {/* … */});
 if (!result.skipped) {
   await admin
     .from("subscriptions")
@@ -95,6 +96,7 @@ dangerouslySetInnerHTML={{
   - if someone edits a row by SQL.
 
   The landing page then advertises one yearly price and checkout charges another. This was added to hide a stale 5-minute price cache. The cache is the real problem.
+
 - **Recommendation:** Show the database annual price. Clear the cache whenever plan prices change. Platform actions already call `updateTag(PLAN_PRICES_TAG)`, so document that SQL edits need a cache refresh too.
 - **Minimal fix:**
 
@@ -141,15 +143,15 @@ const isIntervalChange = (plan: FormattedPlan) =>
 
 ## 🧪 4. Required Test Cases
 
-| Risk ID  | What the test does | What it should prove |
-| -------- | ------------------ | -------------------- |
-| RISK-001 | Give a test workspace an annual subscription renewing in 6 days. Run `reconcile-subscriptions` twice, deleting the billing admin's notification between runs. | Exactly one notification and one `email_jobs` row exist after both runs. |
-| RISK-001 | Run it again after `current_period_end` moves to the next year (a renewal happened). | A new reminder is sent for the new period. The old period's marker doesn't block it. |
-| RISK-001 | A workspace with two billing admins: one deletes the reminder, the other keeps it. Run the job again. | No second reminder is sent. |
-| RISK-002 | Render `Home` with `platformName = "A</script><h1>x</h1>"`. | The HTML has no `</script>` inside the JSON-LD, and no `<h1>x</h1>` element exists. |
-| RISK-002 | Render with a normal name containing `&` and quotes. | The JSON-LD still parses with `JSON.parse` and shows the name unchanged. |
-| RISK-004 | A workspace on Pro monthly with no `paypal_subscription_id` clicks Pro Annual. | The confirm dialog shows the payment amount, not "Nothing is charged today". |
-| RISK-004 | A workspace on Pro monthly with an active agreement clicks Pro Annual. | The scheduled-switch dialog shows, and the server answers `scheduled: true` with `amountDue: 0`. |
+| Risk ID  | What the test does                                                                                                                                            | What it should prove                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| RISK-001 | Give a test workspace an annual subscription renewing in 6 days. Run `reconcile-subscriptions` twice, deleting the billing admin's notification between runs. | Exactly one notification and one `email_jobs` row exist after both runs.                         |
+| RISK-001 | Run it again after `current_period_end` moves to the next year (a renewal happened).                                                                          | A new reminder is sent for the new period. The old period's marker doesn't block it.             |
+| RISK-001 | A workspace with two billing admins: one deletes the reminder, the other keeps it. Run the job again.                                                         | No second reminder is sent.                                                                      |
+| RISK-002 | Render `Home` with `platformName = "A</script><h1>x</h1>"`.                                                                                                   | The HTML has no `</script>` inside the JSON-LD, and no `<h1>x</h1>` element exists.              |
+| RISK-002 | Render with a normal name containing `&` and quotes.                                                                                                          | The JSON-LD still parses with `JSON.parse` and shows the name unchanged.                         |
+| RISK-004 | A workspace on Pro monthly with no `paypal_subscription_id` clicks Pro Annual.                                                                                | The confirm dialog shows the payment amount, not "Nothing is charged today".                     |
+| RISK-004 | A workspace on Pro monthly with an active agreement clicks Pro Annual.                                                                                        | The scheduled-switch dialog shows, and the server answers `scheduled: true` with `amountDue: 0`. |
 
 ---
 
@@ -165,14 +167,14 @@ const isIntervalChange = (plan: FormattedPlan) =>
 
 ## 📋 6. Risk Tracking Table
 
-| Risk ID  | Priority | Risk (Short Description)                   | File                                                            | Completed | Reason if Not Completed |
-| -------- | -------- | ------------------------------------------ | --------------------------------------------------------------- | --------- | ----------------------- |
-| RISK-001 | High     | Renewal reminder resent after notification deleted | `supabase/functions/_shared/billing-notices.ts`          | Yes       | —                       |
-| RISK-002 | Medium   | Platform name can break JSON-LD script     | `src/app/page.tsx`                                              | No        | Not an issue: line 187 already escapes `<` as `\u003c` |
-| RISK-003 | Medium   | Landing annual price ignores database price | `src/components/marketing/pricing-plans.tsx`                   | Yes       | —                       |
-| RISK-004 | Medium   | "Nothing charged" shown when checkout charges | `src/features/billing/components/pricing-cards.tsx`           | Yes       | —                       |
-| RISK-005 | Low      | Unused annual price action, outdated guide | `src/features/platform-admin/actions/platform-plans.actions.ts` | Yes       | —                       |
-| RISK-006 | Low      | Unchecked casts hide renamed columns       | `src/features/audit/services/audit.service.ts`                  | No        | Partly fixed: notifications cast removed. The other 7 type queries whose columns are chosen at run time (pending-migration fallbacks) or built by a generic filter helper, which the compiler can't infer; they stay. |
-| RISK-007 | Low      | Two data routes lack loading UI            | `src/app/(app)/[tenantSlug]/payment/success/`                   | No        | Not an issue: customer page streams with `<Suspense>` skeletons; payment page loads no server data |
+| Risk ID  | Priority | Risk (Short Description)                           | File                                                            | Completed | Reason if Not Completed                                                                                                                                                                                               |
+| -------- | -------- | -------------------------------------------------- | --------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RISK-001 | High     | Renewal reminder resent after notification deleted | `supabase/functions/_shared/billing-notices.ts`                 | Yes       | —                                                                                                                                                                                                                     |
+| RISK-002 | Medium   | Platform name can break JSON-LD script             | `src/app/page.tsx`                                              | No        | Not an issue: line 187 already escapes `<` as `\u003c`                                                                                                                                                                |
+| RISK-003 | Medium   | Landing annual price ignores database price        | `src/components/marketing/pricing-plans.tsx`                    | Yes       | —                                                                                                                                                                                                                     |
+| RISK-004 | Medium   | "Nothing charged" shown when checkout charges      | `src/features/billing/components/pricing-cards.tsx`             | Yes       | —                                                                                                                                                                                                                     |
+| RISK-005 | Low      | Unused annual price action, outdated guide         | `src/features/platform-admin/actions/platform-plans.actions.ts` | Yes       | —                                                                                                                                                                                                                     |
+| RISK-006 | Low      | Unchecked casts hide renamed columns               | `src/features/audit/services/audit.service.ts`                  | No        | Partly fixed: notifications cast removed. The other 7 type queries whose columns are chosen at run time (pending-migration fallbacks) or built by a generic filter helper, which the compiler can't infer; they stay. |
+| RISK-007 | Low      | Two data routes lack loading UI                    | `src/app/(app)/[tenantSlug]/payment/success/`                   | No        | Not an issue: customer page streams with `<Suspense>` skeletons; payment page loads no server data                                                                                                                    |
 
 > Update the **Completed** column as you fix each item. If a risk will not be fixed, replace `_Pending_` with the reason (for example: "Deferred to Q3 — requires auth refactor" or "Accepted risk — internal admin page only").

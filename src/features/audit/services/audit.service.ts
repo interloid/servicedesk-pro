@@ -393,7 +393,11 @@ function formatChangeValue(field: string, value: unknown): string {
   if (typeof value === "string") {
     if (field === "escalate_to_role") return ROLE_LABELS[value] ?? value;
     if (field === "billing_interval")
-      return value === "year" ? "Annual" : value === "month" ? "Monthly" : value;
+      return value === "year"
+        ? "Annual"
+        : value === "month"
+          ? "Monthly"
+          : value;
     if (field === "status")
       return value.charAt(0).toUpperCase() + value.slice(1);
     return value;
