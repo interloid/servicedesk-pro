@@ -13,7 +13,7 @@ import {
   logBilling,
   nextBillingTime,
   PLAN_COLUMNS,
-  priceOf,
+  chargeOf,
   seatsOf,
   SUBSCRIPTION_COLUMNS,
   type BillingAdminClient,
@@ -68,7 +68,22 @@ function addMonths(iso: string, months = 1): string {
   return date.toISOString();
 }
 
-type EmbeddedPlan = { name?: string; price_month?: number | string };
+type EmbeddedPlan = {
+  name?: string;
+  price_month?: number | string;
+  price_amount?: number | string;
+  billing_interval?: string;
+};
+
+/** Months in one billing cycle of this plan. */
+function cycleMonths(plan: EmbeddedPlan | null | undefined): number {
+  return plan?.billing_interval === "year" ? 12 : 1;
+}
+
+/** What the plan charges each cycle (price_month is only the monthly equivalent). */
+function cycleCharge(plan: EmbeddedPlan | null | undefined): number {
+  return Number(plan?.price_amount ?? plan?.price_month ?? 0);
+}
 
 /**
  * A subscriptions row read together with its plan. The FK hint the embed needs
@@ -952,7 +967,7 @@ export async function handlePaymentCompleted(event: WebhookEvent) {
       // subscriptions now has three FKs to plans (plan_id, next_plan_id,
       // pending_plan_id), so the embed MUST name the one it means or
       // PostgREST rejects it as ambiguous (PGRST201).
-      "*, plans!subscriptions_plan_id_fkey(name, price_month), tenants(name)",
+      "*, plans!subscriptions_plan_id_fkey(name, price_month, price_amount, billing_interval), tenants(name)",
     )
     .eq("paypal_subscription_id", subscriptionId)
     .single();
@@ -1006,13 +1021,13 @@ export async function handlePaymentCompleted(event: WebhookEvent) {
   const hasCurrentPeriod =
     !!recordedPeriodEnd && recordedPeriodEnd > periodStart;
 
-  const periodEnd = addMonths(paidAt).substring(0, 10);
+  const periodEnd = addMonths(paidAt, cycleMonths(plan)).substring(0, 10);
 
   const nextBillingDate = hasCurrentPeriod
     ? subscription.current_period_end
-    : addMonths(paidAt);
+    : addMonths(paidAt, cycleMonths(plan));
 
-  const nextBillingAmount = Number(plan?.price_month ?? 0);
+  const nextBillingAmount = cycleCharge(plan);
 
   const { data: billingMethod } = await admin
     .from("payment_methods")
@@ -1316,7 +1331,7 @@ export async function handleOrderCompleted(event: WebhookEvent) {
         period_start: nowIso.substring(0, 10),
         period_end: nowIso.substring(0, 10),
         next_billing_date: sub.current_period_end,
-        next_billing_amount: priceOf(plan),
+        next_billing_amount: chargeOf(plan),
       },
       { onConflict: "paypal_txn_id", ignoreDuplicates: true },
     );
@@ -1349,7 +1364,7 @@ export async function handleOrderCompleted(event: WebhookEvent) {
   const { data: tenantSubRow } = await admin
     .from("subscriptions")
     .select(
-      "current_period_end, plans!subscriptions_plan_id_fkey(name, price_month)",
+      "current_period_end, plans!subscriptions_plan_id_fkey(name, price_month, price_amount, billing_interval)",
     )
     .eq("tenant_id", invoiceTenantId)
     .maybeSingle();
@@ -1368,12 +1383,12 @@ export async function handleOrderCompleted(event: WebhookEvent) {
   // itself (set at capture time from the TARGET plan). The live subscription
   // row can still show the old plan while the revise is being approved.
   const nextBillingAmount = Number(
-    invoice.next_billing_amount ?? tenantPlan?.price_month ?? 0,
+    invoice.next_billing_amount ?? cycleCharge(tenantPlan),
   );
   const nextBillingDate =
     invoice.next_billing_date ??
     tenantSub?.current_period_end ??
-    addMonths(new Date().toISOString());
+    addMonths(new Date().toISOString(), cycleMonths(tenantPlan));
 
   const { data: billingMethod } = await admin
     .from("payment_methods")
@@ -1471,7 +1486,7 @@ export async function handlePaymentDenied(event: WebhookEvent) {
     .from("subscriptions")
     .select(
       "id, tenant_id, paypal_subscription_id, current_period_end, seats, " +
-        "plans!subscriptions_plan_id_fkey(name, price_month)",
+        "plans!subscriptions_plan_id_fkey(name, price_month, price_amount, billing_interval)",
     )
     .eq("paypal_subscription_id", payment.billing_agreement_id)
     .maybeSingle();
@@ -1483,7 +1498,7 @@ export async function handlePaymentDenied(event: WebhookEvent) {
       ? subscription.plans?.[0]
       : subscription.plans;
     const now = new Date().toISOString();
-    const amount = Number(plan?.price_month ?? 0);
+    const amount = cycleCharge(plan);
 
     // The FAILED row's natural key (per billing cycle) beats the partial unique
     // index on paypal_event_id, which only guards when event.id is actually
@@ -1522,7 +1537,7 @@ export async function handlePaymentDenied(event: WebhookEvent) {
       period_start: now.substring(0, 10),
       period_end: subscription.current_period_end
         ? subscription.current_period_end.substring(0, 10)
-        : addMonths(now).substring(0, 10),
+        : addMonths(now, cycleMonths(plan)).substring(0, 10),
     });
 
     // 23505: a concurrent delivery already recorded this failure.
@@ -1530,15 +1545,4 @@ export async function handlePaymentDenied(event: WebhookEvent) {
       console.error("Failed to record denied payment as an invoice:", invError);
     }
   }
-}
-
-export async function handlePaymentRefunded(event: WebhookEvent) {
-  const payment = event.resource;
-
-  await admin
-    .from("invoices")
-    .update({
-      status: "refunded",
-    })
-    .eq("paypal_txn_id", payment.sale_id);
 }

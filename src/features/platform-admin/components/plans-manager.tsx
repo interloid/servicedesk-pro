@@ -846,10 +846,19 @@ export function PlansManager({ plans }: { plans: PlatformPlan[] }) {
 
   // Summary figures for the cards above the plans; display only.
   const activePlans = plans.filter((plan) => plan.isActive).length;
-  const totalWorkspaces = plans.reduce((sum, plan) => sum + plan.workspaces, 0);
-  const totalMrr = plans.reduce((sum, plan) => sum + plan.mrr, 0);
+  // A tier's figures include the workspaces billed on its annual price; an
+  // annual workspace counts a twelfth of its yearly charge towards MRR.
+  const tierWorkspaces = (plan: PlatformPlan) =>
+    plan.workspaces + (plan.annual?.workspaces ?? 0);
+  const tierMrr = (plan: PlatformPlan) => plan.mrr + (plan.annual?.mrr ?? 0);
+  const totalWorkspaces = plans.reduce(
+    (sum, plan) => sum + tierWorkspaces(plan),
+    0,
+  );
+  const totalMrr = plans.reduce((sum, plan) => sum + tierMrr(plan), 0);
   const popular = plans.reduce<PlatformPlan | null>(
-    (best, plan) => (plan.workspaces > (best?.workspaces ?? 0) ? plan : best),
+    (best, plan) =>
+      tierWorkspaces(plan) > (best ? tierWorkspaces(best) : 0) ? plan : best,
     null,
   );
 
@@ -902,7 +911,7 @@ export function PlansManager({ plans }: { plans: PlatformPlan[] }) {
           value={popular ? popular.name : "—"}
           hint={
             popular
-              ? `${formatNumber(popular.workspaces)} live workspace${popular.workspaces === 1 ? "" : "s"}`
+              ? `${formatNumber(tierWorkspaces(popular))} live workspace${tierWorkspaces(popular) === 1 ? "" : "s"}`
               : "No live workspaces yet"
           }
           icon={Crown}
@@ -974,9 +983,9 @@ export function PlansManager({ plans }: { plans: PlatformPlan[] }) {
                 <div className="grid grid-cols-2 gap-2">
                   <Metric
                     label="Workspaces"
-                    value={formatNumber(plan.workspaces)}
+                    value={formatNumber(tierWorkspaces(plan))}
                   />
-                  <Metric label="MRR" value={formatCurrency(plan.mrr)} />
+                  <Metric label="MRR" value={formatCurrency(tierMrr(plan))} />
                 </div>
               </div>
 

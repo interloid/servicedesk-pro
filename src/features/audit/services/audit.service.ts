@@ -353,6 +353,8 @@ const CHANGE_LABELS: Record<string, string> = {
   plan: "Plan",
   seat_limit: "Agent seats",
   price_month: "Price / month",
+  price_amount: "Price",
+  billing_interval: "Billing",
   seats: "Seats",
   role: "Role",
   status: "Status",
@@ -381,7 +383,8 @@ function formatChangeValue(field: string, value: unknown): string {
 
   if (typeof value === "number") {
     if (field === "seat_limit" && value >= 999_999) return "Unlimited";
-    if (field === "price_month") return `$${value.toFixed(2)}`;
+    if (field === "price_month" || field === "price_amount")
+      return `$${value.toFixed(2)}`;
     if (field === "notify_before_mins") return `${value} min`;
     if (field === "holidays") return `${value} ${value === 1 ? "day" : "days"}`;
     return value.toLocaleString("en-US");
@@ -389,6 +392,12 @@ function formatChangeValue(field: string, value: unknown): string {
 
   if (typeof value === "string") {
     if (field === "escalate_to_role") return ROLE_LABELS[value] ?? value;
+    if (field === "billing_interval")
+      return value === "year"
+        ? "Annual"
+        : value === "month"
+          ? "Monthly"
+          : value;
     if (field === "status")
       return value.charAt(0).toUpperCase() + value.slice(1);
     return value;

@@ -108,12 +108,12 @@ export function NotificationMenu() {
 
   const openItem = (item: NotificationFeedItem) => {
     if (item.unread) void setRead(item.id, true);
-    if (item.ticketId) {
+    const path = item.ticketId
+      ? `${TENANT_ROUTES.TICKETS}/${item.ticketId}`
+      : item.linkPath;
+    if (path) {
       changeOpen(false);
-      const href = tenantPath(
-        tenantSlug,
-        `${TENANT_ROUTES.TICKETS}/${item.ticketId}`,
-      );
+      const href = tenantPath(tenantSlug, path);
       if (confirmNavigation(href)) router.push(href);
     }
   };

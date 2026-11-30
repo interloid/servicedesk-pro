@@ -425,6 +425,7 @@ export type Database = {
         Row: {
           amount: number;
           amount_paid: number | null;
+          amount_refunded: number;
           balance_due: number | null;
           billing_email: string | null;
           created_at: string | null;
@@ -455,6 +456,7 @@ export type Database = {
         Insert: {
           amount: number;
           amount_paid?: number | null;
+          amount_refunded?: number;
           balance_due?: number | null;
           billing_email?: string | null;
           created_at?: string | null;
@@ -485,6 +487,7 @@ export type Database = {
         Update: {
           amount?: number;
           amount_paid?: number | null;
+          amount_refunded?: number;
           balance_due?: number | null;
           billing_email?: string | null;
           created_at?: string | null;
@@ -821,7 +824,10 @@ export type Database = {
           id: string;
           is_active: boolean;
           name: string;
+          billing_interval: string;
+          price_amount: number;
           price_month: number;
+          tier: string;
           seat_limit: number;
           sort_order: number;
           storage_limit_mb: number | null;
@@ -837,7 +843,10 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           name: string;
-          price_month?: number;
+          billing_interval?: string;
+          price_amount?: number;
+          price_month?: never;
+          tier: string;
           seat_limit: number;
           sort_order?: number;
           storage_limit_mb?: number | null;
@@ -853,7 +862,10 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           name?: string;
-          price_month?: number;
+          billing_interval?: string;
+          price_amount?: number;
+          price_month?: never;
+          tier?: string;
           seat_limit?: number;
           sort_order?: number;
           storage_limit_mb?: number | null;
@@ -861,6 +873,75 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      refunds: {
+        Row: {
+          actor_id: string | null;
+          amount: number;
+          created_at: string;
+          currency: string;
+          ended_access: boolean;
+          failure_reason: string | null;
+          id: string;
+          invoice_id: string;
+          paypal_refund_id: string | null;
+          paypal_txn_id: string;
+          reason: string | null;
+          source: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          actor_id?: string | null;
+          amount: number;
+          created_at?: string;
+          currency?: string;
+          ended_access?: boolean;
+          failure_reason?: string | null;
+          id?: string;
+          invoice_id: string;
+          paypal_refund_id?: string | null;
+          paypal_txn_id: string;
+          reason?: string | null;
+          source?: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          amount?: number;
+          created_at?: string;
+          currency?: string;
+          ended_access?: boolean;
+          failure_reason?: string | null;
+          id?: string;
+          invoice_id?: string;
+          paypal_refund_id?: string | null;
+          paypal_txn_id?: string;
+          reason?: string | null;
+          source?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "refunds_invoice_id_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "refunds_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       roles: {
         Row: {
@@ -1334,6 +1415,7 @@ export type Database = {
           pending_paypal_subscription_id: string | null;
           pending_plan_id: string | null;
           pending_started_at: string | null;
+          renewal_reminder_sent_for: string | null;
           plan_id: string;
           seats: number;
           status: Database["public"]["Enums"]["subscription_status"];
@@ -1361,6 +1443,7 @@ export type Database = {
           pending_paypal_subscription_id?: string | null;
           pending_plan_id?: string | null;
           pending_started_at?: string | null;
+          renewal_reminder_sent_for?: string | null;
           plan_id: string;
           seats?: number;
           status: Database["public"]["Enums"]["subscription_status"];
@@ -1388,6 +1471,7 @@ export type Database = {
           pending_paypal_subscription_id?: string | null;
           pending_plan_id?: string | null;
           pending_started_at?: string | null;
+          renewal_reminder_sent_for?: string | null;
           plan_id?: string;
           seats?: number;
           status?: Database["public"]["Enums"]["subscription_status"];
@@ -2085,7 +2169,8 @@ export type Database = {
         | "support_access";
       author_type: "agent" | "customer" | "system";
       customer_status: "active" | "blocked";
-      invoice_status: "pending" | "paid" | "failed" | "refunded";
+      invoice_status:
+        "pending" | "paid" | "failed" | "refunded" | "partially_refunded";
       membership_status: "invited" | "active" | "disabled";
       message_visibility: "public" | "internal";
       notification_type:
@@ -2250,7 +2335,13 @@ export const Constants = {
       ],
       author_type: ["agent", "customer", "system"],
       customer_status: ["active", "blocked"],
-      invoice_status: ["pending", "paid", "failed", "refunded"],
+      invoice_status: [
+        "pending",
+        "paid",
+        "failed",
+        "refunded",
+        "partially_refunded",
+      ],
       membership_status: ["invited", "active", "disabled"],
       message_visibility: ["public", "internal"],
       notification_type: [

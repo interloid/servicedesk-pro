@@ -12,8 +12,8 @@ import {
   handlePaymentCompleted,
   handleOrderCompleted,
   handlePaymentDenied,
-  handlePaymentRefunded,
 } from "./handlers.ts";
+import { handleDisputeEvent, handleRefundEvent } from "./refunds.ts";
 
 // PayPal webhook events are a few KB. This function is public (verify_jwt is
 // off), so the body is capped before it is buffered and before a PayPal
@@ -152,8 +152,16 @@ serve(async (req) => {
         await handlePaymentDenied(event);
         break;
 
+      // A subscription payment (SALE) or a one-time upgrade (CAPTURE)
+      // refunded, from the console or straight from the PayPal dashboard.
       case "PAYMENT.SALE.REFUNDED":
-        await handlePaymentRefunded(event);
+      case "PAYMENT.CAPTURE.REFUNDED":
+        await handleRefundEvent(event);
+        break;
+
+      case "CUSTOMER.DISPUTE.CREATED":
+      case "CUSTOMER.DISPUTE.RESOLVED":
+        await handleDisputeEvent(event);
         break;
 
       default:

@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createPayPalTokenProvider } from "../_shared/paypal-auth.ts";
 import { isServiceRole } from "../_shared/service-role.ts";
+import { sendBillingNotice } from "../_shared/billing-notices.ts";
 import {
   activatePendingAgreement,
   applySubscriptionPlan,
@@ -12,6 +13,7 @@ import {
   nextBillingTime,
   paymentStatusOf,
   PLAN_COLUMNS,
+  chargeOf,
   priceOf,
   seatsOf,
   SUBSCRIPTION_COLUMNS,
@@ -29,6 +31,7 @@ import {
 //   3. an upgrade whose order was captured but whose revise did not go
 //      through -> retry the revise (the money is already in)
 //   4. a checkout nobody finished -> drop it
+//   5. an annual charge due within a week -> remind the billing people
 //
 // Every step is idempotent. Plan changes are applied through
 // apply_subscription_plan with the change itself as the claim, so a second
@@ -78,6 +81,134 @@ const paypal = createPayPalSubscriptionsClient({
 // Matches the subscription function: a checkout nobody finished in a day is
 // not a plan change any more.
 const PENDING_CHECKOUT_TTL_MS = 24 * 60 * 60 * 1000;
+
+// How far ahead of an annual charge the billing people are told about it.
+// Auto-renewal laws (California, the EU, the UK) expect advance notice of a
+// yearly renewal; a week also leaves time to switch to monthly or cancel.
+const RENEWAL_NOTICE_DAYS = 7;
+
+type RenewalPlan = {
+  name: string;
+  billing_interval: string;
+  price_amount: number | string;
+} | null;
+
+type RenewalRow = {
+  id: string;
+  tenant_id: string;
+  current_period_end: string;
+  next_plan_id: string | null;
+  renewal_reminder_sent_for: string | null;
+  plan: RenewalPlan | RenewalPlan[];
+  next_plan: RenewalPlan | RenewalPlan[];
+};
+
+const one = (p: RenewalPlan | RenewalPlan[]): RenewalPlan =>
+  Array.isArray(p) ? (p[0] ?? null) : p;
+
+/**
+ * 5. An ANNUAL charge coming up within RENEWAL_NOTICE_DAYS: an annual plan
+ *    renewing, or a monthly plan whose scheduled switch to annual takes
+ *    effect. Once per period: the subscription row records the period it
+ *    was sent for (renewal_reminder_sent_for), claimed BEFORE sending, so
+ *    neither a deleted notification nor two overlapping runs repeat it.
+ */
+async function sendRenewalReminders(): Promise<number> {
+  const now = Date.now();
+  const until = new Date(
+    now + RENEWAL_NOTICE_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const { data, error } = await admin
+    .from("subscriptions")
+    .select(
+      "id, tenant_id, current_period_end, next_plan_id, renewal_reminder_sent_for, " +
+        "plan:plans!subscriptions_plan_id_fkey(name, billing_interval, price_amount), " +
+        "next_plan:plans!subscriptions_next_plan_id_fkey(name, billing_interval, price_amount)",
+    )
+    .eq("status", "active")
+    .eq("cancel_at_period_end", false)
+    .not("paypal_subscription_id", "is", null)
+    .gt("current_period_end", new Date(now).toISOString())
+    .lte("current_period_end", until);
+
+  if (error) {
+    throw error;
+  }
+
+  let sent = 0;
+
+  for (const row of (data ?? []) as unknown as RenewalRow[]) {
+    // What PayPal bills on current_period_end: the scheduled plan if one is
+    // waiting, else the current one.
+    const billed = row.next_plan_id ? one(row.next_plan) : one(row.plan);
+
+    if (!billed || billed.billing_interval !== "year") continue;
+
+    const amount = Number(billed.price_amount ?? 0);
+    if (!(amount > 0)) continue;
+
+    const period = row.current_period_end.substring(0, 10);
+    if (row.renewal_reminder_sent_for === period) continue;
+
+    // Claim this period first; only the run whose update lands sends.
+    const { data: claimed, error: claimError } = await admin
+      .from("subscriptions")
+      .update({ renewal_reminder_sent_for: period })
+      .eq("id", row.id)
+      .or(
+        `renewal_reminder_sent_for.is.null,renewal_reminder_sent_for.neq.${period}`,
+      )
+      .select("id");
+
+    if (claimError || !claimed || claimed.length === 0) continue;
+
+    const date = new Date(row.current_period_end).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+
+    try {
+      const result = await sendBillingNotice(admin, {
+        tenantId: row.tenant_id,
+        title: `Your annual plan renews on ${date}`,
+        body:
+          `${billed.name} renews on ${date} and $${amount.toFixed(2)} ` +
+          `will be charged to your PayPal account. To switch to monthly ` +
+          `billing or cancel, visit the billing page before then. Annual ` +
+          `plans aren't refunded once renewed.`,
+        dedupeKey: `renewal:${row.id}:${period}`,
+        email: true,
+      });
+
+      if (!result.skipped && result.sent > 0) {
+        sent += 1;
+        logBilling("renewal-reminder.sent", {
+          tenant_id: row.tenant_id,
+          plan: billed.name,
+          amount,
+          renews_at: row.current_period_end,
+          recipients: result.sent,
+        });
+      }
+    } catch (noticeError) {
+      // Nothing went out: release the claim so the next run retries.
+      await admin
+        .from("subscriptions")
+        .update({ renewal_reminder_sent_for: row.renewal_reminder_sent_for })
+        .eq("id", row.id);
+
+      console.error("[billing] renewal reminder failed:", {
+        tenant_id: row.tenant_id,
+        error: noticeError instanceof Error ? noticeError.message : noticeError,
+      });
+    }
+  }
+
+  return sent;
+}
 
 async function loadPlan(planId: string | null): Promise<PlanRow | null> {
   if (!planId) return null;
@@ -434,7 +565,7 @@ async function applyScheduledPlanChange(
     tenant_id: sub.tenant_id,
     paypal_subscription_id: agreementId,
     target_plan: targetPlan.name,
-    amount: priceOf(targetPlan),
+    amount: chargeOf(targetPlan),
     applied,
   });
 
@@ -549,7 +680,7 @@ async function retryCapturedUpgrade(sub: SubscriptionRow): Promise<Outcome> {
     paypal_subscription_id: agreementId,
     order_id: orderId,
     target_plan: targetPlan.name,
-    amount: priceOf(targetPlan),
+    amount: chargeOf(targetPlan),
   });
 
   return "applied";
@@ -815,10 +946,19 @@ Deno.serve(async (req) => {
     abandoned: 0,
     failed: 0,
     invoicesWritten: 0,
+    renewalReminders: 0,
   };
 
   try {
     const nowIso = new Date().toISOString();
+
+    // Independent of the work below, and must not be skipped by its early
+    // return; a failure here never stops plan changes from being applied.
+    try {
+      summary.renewalReminders = await sendRenewalReminders();
+    } catch (reminderError) {
+      console.error("[billing] renewal reminders failed:", reminderError);
+    }
 
     // Plan changes that have come due.
     const { data: dueRows, error: dueError } = await admin

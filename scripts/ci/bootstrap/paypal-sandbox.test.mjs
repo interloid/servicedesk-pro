@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ANNUAL_PLANS,
   PAID_PLANS,
   PRODUCT,
   WEBHOOK_EVENTS,
@@ -24,6 +25,7 @@ function paypalPlan({
   price,
   product = PRODUCT.id,
   status = "ACTIVE",
+  interval = "MONTH",
 }) {
   return {
     id,
@@ -33,7 +35,7 @@ function paypalPlan({
     billing_cycles: [
       {
         tenure_type: "REGULAR",
-        frequency: { interval_unit: "MONTH", interval_count: 1 },
+        frequency: { interval_unit: interval, interval_count: 1 },
         pricing_scheme: { fixed_price: { value: price, currency_code: "USD" } },
       },
     ],
@@ -111,6 +113,7 @@ function fakeClient(state = { products: {}, plans: [], webhooks: [] }) {
             name: body.name,
             price: body.billing_cycles[0].pricing_scheme.fixed_price.value,
             product: body.product_id,
+            interval: body.billing_cycles[0].frequency.interval_unit,
           }),
         };
         state.plans.push(plan);
@@ -462,5 +465,197 @@ describe("adopting existing plans", () => {
         pinned: { pro: "P-PRO", business: "P-BIZ" },
       }),
     ).rejects.toThrow(/costs 29.0, the database says 39.00/);
+  });
+});
+
+describe("annual plans", () => {
+  const ANNUAL_ROWS = [
+    ...PENDING_ROWS,
+    {
+      name: "Pro Annual",
+      code: "PAYPAL-PENDING-PRO-ANNUAL",
+      price_amount: 290,
+      paypal_product_id: null,
+    },
+    {
+      name: "Business Annual",
+      code: "PAYPAL-PENDING-BUSINESS-ANNUAL",
+      price_amount: 590,
+      paypal_product_id: null,
+    },
+  ];
+
+  it("builds a yearly plan body", () => {
+    const body = planBody("PROD-1", ANNUAL_PLANS[0], 290);
+    expect(body.billing_cycles[0].frequency).toEqual({
+      interval_unit: "YEAR",
+      interval_count: 1,
+    });
+    expect(body.billing_cycles[0].pricing_scheme.fixed_price.value).toBe(
+      "290.00",
+    );
+    expect(body.description).toContain("annually");
+  });
+
+  it("flags a monthly PayPal plan used for an annual row", () => {
+    const problems = planProblems(
+      paypalPlan({ id: "P-1", name: "x", price: "290.00" }),
+      { price: 290, productId: PRODUCT.id, interval: "YEAR" },
+    );
+    expect(problems.join(" ")).toMatch(/not annually/);
+  });
+
+  it("creates the yearly plans under the same product as the monthly ones", async () => {
+    const client = fakeClient();
+    const result = await provisionPlans({
+      client,
+      rows: ANNUAL_ROWS,
+      projectRef: REF,
+      log: noop,
+    });
+    expect(Object.keys(result.ids).sort()).toEqual([
+      "business",
+      "business_annual",
+      "pro",
+      "pro_annual",
+    ]);
+    const products = new Set(client.state.plans.map((p) => p.product_id));
+    expect(products.size).toBe(1);
+    const annual = client.state.plans.find(
+      (p) => p.id === result.ids.pro_annual,
+    );
+    expect(annual.billing_cycles[0].frequency.interval_unit).toBe("YEAR");
+    expect(annual.billing_cycles[0].pricing_scheme.fixed_price.value).toBe(
+      "290.00",
+    );
+  });
+
+  it("leaves annual plans out when the database has no annual rows", async () => {
+    const client = fakeClient();
+    const result = await provisionPlans({
+      client,
+      rows: PENDING_ROWS,
+      projectRef: REF,
+      log: noop,
+    });
+    expect(result.ids.pro_annual).toBeUndefined();
+    expect(client.state.plans).toHaveLength(2);
+  });
+});
+
+describe("an existing project after the annual-billing migration", () => {
+  // Monthly plans already provisioned; the migration adds annual rows that
+  // still carry placeholders, under the same recorded product.
+  const ROWS = [
+    {
+      name: "Pro",
+      code: "P-PROMONTHLY000001",
+      price_amount: 29,
+      paypal_product_id: PRODUCT.id,
+    },
+    {
+      name: "Business",
+      code: "P-BIZMONTHLY000001",
+      price_amount: 59,
+      paypal_product_id: PRODUCT.id,
+    },
+    {
+      name: "Pro Annual",
+      code: "PAYPAL-PENDING-PRO-ANNUAL",
+      price_amount: 279,
+      paypal_product_id: PRODUCT.id,
+    },
+    {
+      name: "Business Annual",
+      code: "PAYPAL-PENDING-BUSINESS-ANNUAL",
+      price_amount: 569,
+      paypal_product_id: PRODUCT.id,
+    },
+  ];
+  const existingState = () => ({
+    products: { [PRODUCT.id]: PRODUCT },
+    plans: [
+      paypalPlan({
+        id: "P-PROMONTHLY000001",
+        name: "ServiceDesk Pro Monthly",
+        price: "29.00",
+      }),
+      paypalPlan({
+        id: "P-BIZMONTHLY000001",
+        name: "ServiceDesk Business Monthly",
+        price: "59.00",
+      }),
+    ],
+    webhooks: [],
+  });
+  const posts = (client) =>
+    client.calls.filter((c) => c.method === "POST").map((c) => c.path);
+
+  it("reuses the product and monthly plans and creates only the yearly ones", async () => {
+    const client = fakeClient(existingState());
+    const result = await provisionPlans({
+      client,
+      rows: ROWS,
+      projectRef: REF,
+      log: noop,
+    });
+    expect(posts(client)).toEqual(["/v1/billing/plans", "/v1/billing/plans"]);
+    expect(result.productId).toBe(PRODUCT.id);
+    expect(result.ids.pro).toBe("P-PROMONTHLY000001");
+    expect(result.ids.business).toBe("P-BIZMONTHLY000001");
+    const yearly = client.state.plans.filter(
+      (p) => p.billing_cycles[0].frequency.interval_unit === "YEAR",
+    );
+    expect(
+      yearly
+        .map((p) => p.billing_cycles[0].pricing_scheme.fixed_price.value)
+        .sort(),
+    ).toEqual(["279.00", "569.00"]);
+    expect(new Set(yearly.map((p) => p.product_id))).toEqual(
+      new Set([PRODUCT.id]),
+    );
+  });
+
+  it("does the same when the monthly plans are pinned", async () => {
+    const client = fakeClient(existingState());
+    const result = await provisionPlans({
+      client,
+      rows: ROWS,
+      projectRef: REF,
+      log: noop,
+      pinned: { pro: "P-PROMONTHLY000001", business: "P-BIZMONTHLY000001" },
+    });
+    expect(posts(client)).toEqual(["/v1/billing/plans", "/v1/billing/plans"]);
+    expect(result.ids.pro_annual).toMatch(/^P-/);
+    expect(result.ids.business_annual).toMatch(/^P-/);
+    expect(result.status).toBe("created");
+  });
+
+  it("changes nothing on the next deploy", async () => {
+    const first = fakeClient(existingState());
+    const created = await provisionPlans({
+      client: first,
+      rows: ROWS,
+      projectRef: REF,
+      log: noop,
+    });
+    const provisioned = ROWS.map((row) => {
+      const key = {
+        Pro: "pro",
+        Business: "business",
+        "Pro Annual": "pro_annual",
+        "Business Annual": "business_annual",
+      }[row.name];
+      return { ...row, code: created.ids[key] };
+    });
+    const second = fakeClient(first.state);
+    const result = await provisionPlans({
+      client: second,
+      rows: provisioned,
+      projectRef: REF,
+      log: noop,
+    });
+    expect(posts(second)).toEqual([]);
+    expect(result.status).toBe("unchanged");
   });
 });

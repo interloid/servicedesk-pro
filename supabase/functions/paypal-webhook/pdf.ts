@@ -272,7 +272,8 @@ export async function generateInvoicePdf(
     });
   };
 
-  // Status maps to the invoice_status enum: pending, paid, failed, refunded.
+  // Status maps to the invoice_status enum: pending, paid, failed, refunded,
+  // partially_refunded.
   const status = String(invoice.status || "pending").toLowerCase();
 
   const isPaid = status === "paid";
@@ -288,7 +289,7 @@ export async function generateInvoicePdf(
         ? "PAYMENT FAILED"
         : isPending
           ? "PENDING"
-          : status.toUpperCase();
+          : status.replace(/_/g, " ").toUpperCase();
 
   const statusBackground = isPaid
     ? paidBg

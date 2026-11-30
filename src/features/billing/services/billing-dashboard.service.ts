@@ -7,6 +7,12 @@ import {
   getTenantIdBySlug,
 } from "@/features/tenancy/services/tenant-resolver";
 import { describePlan } from "./billing.service";
+import {
+  chargeOf,
+  intervalOf,
+  upgradeAmount,
+  type BillingInterval,
+} from "../lib/billing-interval";
 import { STAFF_ROLES } from "@/features/team/types/team";
 
 export interface BillingDashboardData {
@@ -22,8 +28,13 @@ export interface BillingDashboardData {
   };
   plan: {
     name: string;
+    /** "$290.00/yr" or "$29.00/mo". */
     rate: string;
+    /** What PayPal charges each billing interval. */
     rateValue: number;
+    interval: BillingInterval;
+    /** The same plan's monthly equivalent (rateValue / 12 when annual). */
+    monthlyEquivalent: number;
     seatLimit: number;
     /** The plan's tagline (plans.description, or the per-tier default). */
     description: string;
@@ -40,6 +51,28 @@ export interface BillingDashboardData {
   };
   renewalDate: string;
   renewalDateRaw?: string;
+  /** Start of the paid period, for prorating an annual upgrade. */
+  periodStartRaw?: string;
+  /**
+   * A PayPal agreement the subscription function can revise (on file and not
+   * CANCELLED / EXPIRED). Without one, any paid plan change is a new checkout
+   * that charges today -- so a monthly <-> annual move can't be "scheduled".
+   */
+  hasLiveAgreement: boolean;
+  /**
+   * The current tier at the OTHER billing interval, when it is on offer: what
+   * "Switch to annual billing" / "Switch to monthly billing" moves to. Null on
+   * Free, on a tier without an annual price, and while a change is scheduled.
+   */
+  intervalSwitch?: {
+    planId: string;
+    planName: string;
+    interval: BillingInterval;
+    /** Charged each interval of the target plan. */
+    rateValue: number;
+    /** Per year, against the current plan; negative when it costs more. */
+    yearlySaving: number;
+  } | null;
   autoRenew: boolean;
   amountDue: {
     current: string;
@@ -69,6 +102,11 @@ export interface BillingDashboardData {
     planRate: string;
     effectiveAt: string;
     daysRemaining: number;
+    /** Same tier, other cadence: a billing switch rather than a plan change. */
+    isIntervalSwitch: boolean;
+    interval: BillingInterval;
+    /** What will be charged on effectiveAt. */
+    chargeValue: number;
   } | null;
   /**
    * Whether the scheduled cancellation can still be undone.
@@ -106,6 +144,8 @@ export interface BillingDashboardData {
   pendingUpgrade?: {
     planName: string;
     planRate: number;
+    /** The interval planRate is charged per. */
+    interval: BillingInterval;
     /** The upgrade difference: target rate minus the current plan's rate. */
     amountDue: number;
     /**
@@ -126,6 +166,8 @@ export interface BillingDashboardData {
     pdfUrl?: string;
     /** "one_time" for an upgrade charge, "recurring" for a monthly charge. */
     invoiceType: "one_time" | "recurring";
+    /** Amount refunded so far, formatted; absent when nothing was refunded. */
+    refunded?: string;
     planName: string;
     periodStart: string;
     periodEnd: string;
@@ -152,6 +194,11 @@ function formatCalendarDate(value: string): string {
     "en-US",
     { ...DATE_FORMAT, timeZone: "UTC" },
   );
+}
+
+/** "$290.00/yr" or "$29.00/mo". */
+function formatRate(charge: number, interval: BillingInterval): string {
+  return `$${charge.toFixed(2)}/${interval === "year" ? "yr" : "mo"}`;
 }
 
 function formatTimestamp(value: string): string {
@@ -253,14 +300,21 @@ export async function fetchTenantBillingData(
   // subscription itself: next_plan_* is committed for the end of the paid
   // period, pending_* is a checkout the buyer has not completed. Their plans
   // are read by id rather than joined, so a missing one cannot break the page.
-  type SwitchPlan = { name: string; price_month: number | string } | null;
+  type SwitchPlan = {
+    id: string;
+    name: string;
+    tier: string;
+    billing_interval: string;
+    price_amount: number | string;
+    price_month: number | string;
+  } | null;
 
   const readPlan = async (planId: string | null | undefined) => {
     if (!planId) return null;
 
     const { data } = await db
       .from("plans")
-      .select("name, price_month")
+      .select("id, name, tier, billing_interval, price_amount, price_month")
       .eq("id", planId)
       .maybeSingle();
 
@@ -273,6 +327,7 @@ export async function fetchTenantBillingData(
   ]);
 
   let scheduledChange: BillingDashboardData["scheduledChange"] = null;
+  const currentPlanForSwitch = (sub?.plans as SwitchPlan) ?? null;
 
   if (sub?.next_plan_effective_at && nextPlan) {
     const effectiveAt = new Date(sub.next_plan_effective_at);
@@ -280,12 +335,19 @@ export async function fetchTenantBillingData(
       0,
       Math.ceil((effectiveAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)),
     );
-    const rate = Number(nextPlan.price_month ?? 0);
+    const charge = chargeOf(nextPlan);
+    const interval = intervalOf(nextPlan);
     scheduledChange = {
       planName: nextPlan.name ?? "Free",
-      planRate: rate > 0 ? `$${rate.toFixed(2)}/mo` : "$0.00/mo",
+      planRate: formatRate(charge, interval),
       effectiveAt: sub.next_plan_effective_at,
       daysRemaining,
+      isIntervalSwitch:
+        currentPlanForSwitch !== null &&
+        currentPlanForSwitch.tier === nextPlan.tier &&
+        intervalOf(currentPlanForSwitch) !== interval,
+      interval,
+      chargeValue: charge,
     };
   }
 
@@ -296,7 +358,11 @@ export async function fetchTenantBillingData(
   const regularCount = usedSeats - adminCount;
 
   type PlanFacts = {
+    id?: string | null;
     name?: string | null;
+    tier?: string | null;
+    billing_interval?: string | null;
+    price_amount?: string | number | null;
     price_month?: string | number | null;
     seat_limit?: number | null;
     description?: string | null;
@@ -311,7 +377,9 @@ export async function fetchTenantBillingData(
   if (!plan && tenant.plan_id) {
     const { data: tenantPlan } = await db
       .from("plans")
-      .select("name, price_month, seat_limit, description")
+      .select(
+        "id, name, tier, billing_interval, price_amount, price_month, seat_limit, description",
+      )
       .eq("id", tenant.plan_id)
       .single();
 
@@ -325,13 +393,17 @@ export async function fetchTenantBillingData(
   const totalSeats = sub?.seats ?? planSeatLimit ?? 0;
   const unusedSeats = Math.max(0, totalSeats - usedSeats);
 
-  const monthlyRate = Number(plan?.price_month ?? 0);
+  // What the current plan charges each interval (a year, for annual), and
+  // its monthly equivalent. Charges are shown with their own interval.
+  const monthlyRate = chargeOf(plan);
+  const planInterval = intervalOf(plan);
+  const monthlyEquivalent = Number(plan?.price_month ?? monthlyRate);
 
   // A committed next plan: the tenant keeps the current plan (and its charges)
   // until next_plan_effective_at, then moves. A scheduled move to Free is a
   // cancellation -- no further charges are made -- so the dashboard must stop
   // advertising auto-renewal and the full-rate next payment.
-  const switchPlanRate = Number(nextPlan?.price_month ?? 0);
+  const switchPlanRate = chargeOf(nextPlan);
   const hasScheduledSwitch = !!sub?.next_plan_effective_at && nextPlan !== null;
   const isScheduledFree =
     hasScheduledSwitch &&
@@ -350,15 +422,23 @@ export async function fetchTenantBillingData(
     pendingPlan &&
     sub.plan_id !== sub.pending_plan_id
   ) {
-    const newPlanRate = Number(pendingPlan.price_month ?? 0);
+    const newPlanRate = chargeOf(pendingPlan);
 
     if (newPlanRate > monthlyRate) {
       pendingUpgrade = {
         planName: pendingPlan.name ?? "new plan",
         planRate: newPlanRate,
-        // The difference, not a prorated share: they already paid for this
-        // period on the cheaper plan.
-        amountDue: Math.round((newPlanRate - monthlyRate) * 100) / 100,
+        interval: intervalOf(pendingPlan),
+        // Monthly: the difference -- they already paid for this period on the
+        // cheaper plan. Annual: that difference prorated over the rest of the
+        // paid year, the same figure the subscription function charges.
+        amountDue: upgradeAmount({
+          current: plan,
+          target: pendingPlan,
+          periodStart: sub.current_period_start,
+          periodEnd: sub.current_period_end,
+          now: new Date(),
+        }),
         // Set below, once the invoices are in hand.
         awaitingConfirmation: false,
       };
@@ -425,9 +505,13 @@ export async function fetchTenantBillingData(
 
     const isOneTime = inv.invoice_type === "one_time";
     const planName: string = inv.plan_name ?? plan?.name ?? "ServiceDesk";
+    const periodDays =
+      (Date.parse(inv.period_end) - Date.parse(inv.period_start)) /
+      (24 * 60 * 60 * 1000);
     const description = `${planName} · ${
-      isOneTime ? "One-time upgrade" : "Monthly"
+      isOneTime ? "One-time upgrade" : periodDays > 40 ? "Annual" : "Monthly"
     }`;
+    const refundedNum = Number(inv.amount_refunded ?? 0);
     const statusLabel =
       inv.status === "paid"
         ? "Paid"
@@ -435,7 +519,9 @@ export async function fetchTenantBillingData(
           ? "Failed"
           : inv.status === "refunded"
             ? "Refunded"
-            : "Unpaid";
+            : inv.status === "partially_refunded"
+              ? "Partially refunded"
+              : "Unpaid";
     const currency = inv.currency || "USD";
     const subtotalNum = Number(inv.subtotal ?? amountNum);
     const taxNum = Number(inv.tax ?? 0);
@@ -449,6 +535,8 @@ export async function fetchTenantBillingData(
       status: statusLabel,
       pdfUrl,
       invoiceType: isOneTime ? ("one_time" as const) : ("recurring" as const),
+      refunded:
+        refundedNum > 0 ? formatMoney(refundedNum, currency) : undefined,
       planName,
       periodStart: formatCalendarDate(inv.period_start),
       periodEnd: formatCalendarDate(inv.period_end),
@@ -562,6 +650,47 @@ export async function fetchTenantBillingData(
         }
       : null;
 
+  // The same tier billed the other way, when it is on offer and nothing else
+  // is already scheduled: the dashboard's "Switch to annual billing" offer.
+  let intervalSwitch: BillingDashboardData["intervalSwitch"] = null;
+
+  if (
+    plan?.tier &&
+    hasAgreement &&
+    !agreementIsDead &&
+    !isFreePlan &&
+    !hasScheduledSwitch &&
+    !sub?.cancel_at_period_end &&
+    sub?.status === "active"
+  ) {
+    const otherInterval = planInterval === "year" ? "month" : "year";
+    const { data: other } = await db
+      .from("plans")
+      .select("id, name, billing_interval, price_amount")
+      .eq("tier", plan.tier)
+      .eq("billing_interval", otherInterval)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (other) {
+      const otherCharge = chargeOf(other);
+      const yearlyOf = (charge: number, interval: BillingInterval) =>
+        interval === "year" ? charge : charge * 12;
+      intervalSwitch = {
+        planId: other.id,
+        planName: other.name,
+        interval: otherInterval,
+        rateValue: otherCharge,
+        yearlySaving:
+          Math.round(
+            (yearlyOf(monthlyRate, planInterval) -
+              yearlyOf(otherCharge, otherInterval)) *
+              100,
+          ) / 100,
+      };
+    }
+  }
+
   return {
     accountName: tenant.name,
     accountId: tenant.slug.toUpperCase(),
@@ -571,8 +700,10 @@ export async function fetchTenantBillingData(
     paymentTrouble,
     plan: {
       name: plan?.name ?? "Free",
-      rate: isFreePlan ? "$0.00/mo" : `$${monthlyRate.toFixed(2)}/mo`,
+      rate: isFreePlan ? "$0.00/mo" : formatRate(monthlyRate, planInterval),
       rateValue: monthlyRate,
+      interval: planInterval,
+      monthlyEquivalent,
       seatLimit: totalSeats,
       description: describePlan(plan?.name ?? "Free", plan?.description),
     },
@@ -594,6 +725,9 @@ export async function fetchTenantBillingData(
         })
       : "N/A",
     renewalDateRaw: renewalRaw,
+    periodStartRaw: sub?.current_period_start ?? undefined,
+    hasLiveAgreement: hasAgreement && !agreementIsDead,
+    intervalSwitch,
     autoRenew:
       !isFreePlan && !(sub?.status === "cancelled") && !isScheduledFree,
     amountDue: {

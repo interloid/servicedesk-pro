@@ -1,10 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Download, Eye, Loader2 } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
+import { CalendarClock, Download, Eye, Loader2, Undo2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +30,10 @@ import {
 import { getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { listTenantInvoicesAction } from "../actions/platform-invoices.actions";
+import {
+  listTenantInvoicesAction,
+  refundTenantInvoiceAction,
+} from "../actions/platform-invoices.actions";
 import { formatCurrency, formatDate } from "../format";
 import {
   UNLIMITED_SEATS,
@@ -88,14 +102,143 @@ const INVOICE_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   pending: { label: "Unpaid", tone: "blue" },
   failed: { label: "Failed", tone: "red" },
   refunded: { label: "Refunded", tone: "muted" },
+  partially_refunded: { label: "Part refunded", tone: "amber" },
 };
 
-function invoiceAmount(invoice: PlatformTenantInvoice): string {
+function money(value: number, currency: string): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: invoice.currency,
+    currency,
     minimumFractionDigits: 2,
-  }).format(invoice.amount);
+  }).format(value);
+}
+
+function invoiceAmount(invoice: PlatformTenantInvoice): string {
+  return money(invoice.amount, invoice.currency);
+}
+
+/**
+ * Refund one invoice: the amount (everything left, by default), a reason the
+ * customer and the audit log see, and whether to end the subscription now.
+ */
+function RefundForm({
+  tenantId,
+  invoice,
+  onDone,
+  onCancel,
+}: {
+  tenantId: string;
+  invoice: PlatformTenantInvoice;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [amount, setAmount] = useState(invoice.refundable.toFixed(2));
+  const [reason, setReason] = useState("");
+  const [endAccess, setEndAccess] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string[] | undefined>>(
+    {},
+  );
+  const [isSaving, startSaving] = useTransition();
+  const value = Number(amount);
+  const isFull =
+    Math.round(value * 100) === Math.round(invoice.refundable * 100);
+
+  function submit() {
+    startSaving(async () => {
+      const result = await refundTenantInvoiceAction({
+        tenantId,
+        invoiceId: invoice.id,
+        amount: amount.trim() === "" ? Number.NaN : isFull ? null : value,
+        reason,
+        endAccess,
+      });
+
+      if (!result.success) {
+        setErrors(result.fieldErrors ?? {});
+        toast.error("Refund not issued", { description: result.message });
+        return;
+      }
+
+      toast.success(`Refund on ${invoice.number}`, {
+        description: result.message,
+      });
+      onDone();
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-3 bg-slate-50/70 px-3 py-3 dark:bg-muted/30">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[10rem_1fr]">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`refund-amount-${invoice.id}`}>Amount</Label>
+          <Input
+            id={`refund-amount-${invoice.id}`}
+            type="number"
+            min={0.01}
+            max={invoice.refundable}
+            step={0.01}
+            className="h-9 rounded-lg tabular-nums"
+            aria-invalid={Boolean(errors.amount)}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+          <span className="text-xs text-muted-foreground">
+            Up to {money(invoice.refundable, invoice.currency)}
+          </span>
+          {errors.amount?.[0] && (
+            <span className="text-xs text-destructive">{errors.amount[0]}</span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`refund-reason-${invoice.id}`}>Reason</Label>
+          <Textarea
+            id={`refund-reason-${invoice.id}`}
+            rows={2}
+            maxLength={500}
+            placeholder="Shown to the customer and kept in the audit log"
+            className="min-h-0 resize-none rounded-lg"
+            aria-invalid={Boolean(errors.reason)}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          {errors.reason?.[0] && (
+            <span className="text-xs text-destructive">{errors.reason[0]}</span>
+          )}
+        </div>
+      </div>
+      <label className="flex items-start gap-2 text-sm text-foreground">
+        <Checkbox
+          checked={endAccess}
+          onCheckedChange={(checked) => setEndAccess(checked === true)}
+          className="mt-0.5"
+        />
+        <span>
+          Also cancel the subscription now and move the workspace to Free
+          <span className="block text-xs text-muted-foreground">
+            Leave unticked for a goodwill refund: the plan keeps running.
+          </span>
+        </span>
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button
+          variant="outline"
+          className="h-9 rounded-lg"
+          disabled={isSaving}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button
+          className="h-9 gap-1.5 rounded-lg"
+          disabled={isSaving || !(value > 0)}
+          onClick={submit}
+        >
+          {isSaving && <Loader2 className="size-4 animate-spin" aria-hidden />}
+          Refund {value > 0 ? money(value, invoice.currency) : ""}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -109,6 +252,12 @@ function TenantInvoices({ tenantId }: { tenantId: string }) {
     | { kind: "error"; message: string }
     | { kind: "ready"; invoices: PlatformTenantInvoice[] }
   >({ kind: "loading" });
+  const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => {
+    setRefundingId(null);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -134,7 +283,7 @@ function TenantInvoices({ tenantId }: { tenantId: string }) {
     return () => {
       live = false;
     };
-  }, [tenantId]);
+  }, [tenantId, reloadKey]);
 
   return (
     <section className="flex min-w-0 flex-col gap-2 border-t border-border pt-4">
@@ -171,48 +320,80 @@ function TenantInvoices({ tenantId }: { tenantId: string }) {
             };
 
             return (
-              <li
-                key={invoice.id}
-                className="flex items-center gap-3 px-3 py-2.5 text-sm"
-              >
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium text-foreground">
-                    {invoice.number}
+              <li key={invoice.id} className="flex flex-col">
+                <div className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium text-foreground">
+                      {invoice.number}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {formatDate(invoice.date)} · {invoice.plan} ·{" "}
+                      {invoice.type === "one_time" ? "One-time" : "Recurring"}
+                      {invoice.refunded > 0 &&
+                        ` · ${money(invoice.refunded, invoice.currency)} refunded`}
+                    </span>
+                  </div>
+                  <span className="shrink-0 tabular-nums text-foreground">
+                    {invoiceAmount(invoice)}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {formatDate(invoice.date)} · {invoice.plan} ·{" "}
-                    {invoice.type === "one_time" ? "One-time" : "Monthly"}
-                  </span>
-                </div>
-                <span className="shrink-0 tabular-nums text-foreground">
-                  {invoiceAmount(invoice)}
-                </span>
-                <ToneBadge tone={status.tone} className="hidden sm:inline-flex">
-                  {status.label}
-                </ToneBadge>
-                {invoice.hasPdf ? (
+                  <ToneBadge
+                    tone={status.tone}
+                    className="hidden sm:inline-flex"
+                  >
+                    {status.label}
+                  </ToneBadge>
+                  {invoice.hasPdf ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="icon"
+                      className={PLATFORM_ICON_BUTTON}
+                    >
+                      <a
+                        href={`/platform/billing/invoices/${invoice.id}`}
+                        download
+                        aria-label={`Download ${invoice.number} PDF`}
+                        title="Download PDF"
+                      >
+                        <Download className="size-4" aria-hidden />
+                      </a>
+                    </Button>
+                  ) : (
+                    <span
+                      className="inline-flex h-9 w-14 shrink-0 items-center justify-center text-xs whitespace-nowrap text-muted-foreground"
+                      title="No PDF was stored for this invoice"
+                    >
+                      No PDF
+                    </span>
+                  )}
                   <Button
-                    asChild
                     variant="outline"
                     size="icon"
                     className={PLATFORM_ICON_BUTTON}
+                    disabled={invoice.refundable <= 0}
+                    aria-label={`Refund ${invoice.number}`}
+                    title={
+                      invoice.refundable > 0
+                        ? "Refund"
+                        : (invoice.refundBlocked ?? "Can't be refunded")
+                    }
+                    aria-expanded={refundingId === invoice.id}
+                    onClick={() =>
+                      setRefundingId((current) =>
+                        current === invoice.id ? null : invoice.id,
+                      )
+                    }
                   >
-                    <a
-                      href={`/platform/billing/invoices/${invoice.id}`}
-                      download
-                      aria-label={`Download ${invoice.number} PDF`}
-                      title="Download PDF"
-                    >
-                      <Download className="size-4" aria-hidden />
-                    </a>
+                    <Undo2 className="size-4" aria-hidden />
                   </Button>
-                ) : (
-                  <span
-                    className="inline-flex h-9 w-14 shrink-0 items-center justify-center text-xs whitespace-nowrap text-muted-foreground"
-                    title="No PDF was stored for this invoice"
-                  >
-                    No PDF
-                  </span>
+                </div>
+                {refundingId === invoice.id && (
+                  <RefundForm
+                    tenantId={tenantId}
+                    invoice={invoice}
+                    onDone={reload}
+                    onCancel={() => setRefundingId(null)}
+                  />
                 )}
               </li>
             );

@@ -117,7 +117,7 @@ Set each of these in both `development` and `production`, with that environment'
    - `SUPABASE_REDIRECT_URLS`: the auth redirect URLs for the dev project, comma or newline separated, for example `https://dev.example.com/**`. The bootstrap adds them to the project's list and never removes entries.
    - `SUPABASE_SITE_URL` (optional): the auth site URL. Defaults to `NEXT_PUBLIC_SITE_URL`.
    - `DB_TIMEZONE` (optional): the database time zone. Defaults to `UTC`.
-   - `PAYPAL_PRO_PLAN_ID` and `PAYPAL_BUSINESS_PLAN_ID` (optional, set both or neither): existing sandbox plans for the bootstrap to adopt instead of creating its own. They must be active, monthly, USD, priced as in `public.plans`, and under one product.
+   - `PAYPAL_PRO_PLAN_ID` and `PAYPAL_BUSINESS_PLAN_ID` (optional, set both or neither): existing **monthly** sandbox plans for the bootstrap to adopt instead of creating its own. They must be active, monthly, USD, priced as in `public.plans`, and under one product. The yearly plans are still created (or reused) under that product.
 5. For the auth emails, add the **variables** `SMTP_HOST`, `SMTP_PORT` (465 or 587) and `SMTP_USER`, and the **secret** `SMTP_PASS`.
    - Optional: `SMTP_ADMIN_EMAIL` and `SMTP_SENDER_NAME`. By default the sender is the address and name in `FROM_EMAIL` (`Name<address>` works), and the name falls back to `NEXT_PUBLIC_SITE_NAME`.
    - For Gmail, use `smtp.gmail.com`, port 587, the account address as the user, and an [app password](https://support.google.com/accounts/answer/185833) as `SMTP_PASS`. Gmail is fine for development, but use a transactional provider in production.
@@ -189,7 +189,26 @@ The first release switches the live app to the production project as soon as it 
 3. Load the reference data: `supabase db push --include-seed` (the same command Deploy runs). It loads plans, time zones and storage buckets from the `[db.seed]` files in `supabase/config.toml`; existing rows are left as they are.
 4. Auth settings need no dashboard work: every deploy applies them. Before the first tag, set `SUPABASE_REDIRECT_URLS`, the `SMTP_*` values and the Google sign-in client (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` / `_SECRET`) in the `production` environment. `config.toml` enables Google sign-in, so a deploy without that client fails at **Apply auth settings**.
 5. Create the Vault secrets, as in [development step D3](#d-first-deploy-and-one-time-database-setup), with the production ref and service-role key. Migration `20261112110000` reschedules the reconcile job with `service_role_key` and `reconcile_subscriptions_url`.
-6. Only for live PayPal (a sandbox account is set up by the deploy, as in development): in PayPal **live**, set `plans.code` of Pro and Business (seeded as `PAYPAL-PENDING-PRO` / `PAYPAL-PENDING-BUSINESS`) to your live plan IDs and `plans.paypal_product_id` to their product, register `https://<production ref>.supabase.co/functions/v1/paypal-webhook` as the webhook URL, and put its ID in the GitHub `production` environment as `PAYPAL_WEBHOOK_ID`.
+6. Only for live PayPal (a sandbox account is set up by the deploy, as in development): in PayPal **live**, set `plans.code` of Pro and Business (seeded as `PAYPAL-PENDING-PRO` / `PAYPAL-PENDING-BUSINESS`) to your live plan IDs and `plans.paypal_product_id` to their product, register `https://<production ref>.supabase.co/functions/v1/paypal-webhook` as the webhook URL, and put its ID in the GitHub `production` environment as `PAYPAL_WEBHOOK_ID`. Subscribe the webhook to every event in `WEBHOOK_EVENTS` in `scripts/ci/bootstrap/paypal-sandbox.mjs`, including `PAYMENT.CAPTURE.REFUNDED` and `CUSTOMER.DISPUTE.CREATED` / `RESOLVED`.
+7. Annual prices (optional). With a sandbox account the deploy creates the yearly plans and writes their IDs, so only the `is_active = true` part of step 2 is needed. The rows `Pro Annual` and `Business Annual` are seeded **inactive** with `PAYPAL-PENDING-*-ANNUAL` codes. For each tier you want to sell yearly:
+   1. In PayPal, create a plan that bills **every 1 YEAR**, under the **same product** as the monthly plans. Monthly ↔ annual switches revise the customer's agreement, and PayPal only revises between plans of one product.
+   2. Point the annual row at that plan and offer it. There is no screen for this; run it against the production database:
+      ```sql
+      update public.plans
+      set code = 'P-…', paypal_product_id = '<monthly plans' product id>', is_active = true
+      where name = 'Pro Annual';   -- and again for 'Business Annual'
+      ```
+      The annual price is fixed: **20% off twelve monthly payments, rounded up to a price ending in 9** (Pro $29/mo → $279/yr, Business $59/mo → $569/yr). The PayPal plan must charge exactly that.
+   3. Clear the landing page's cached prices by redeploying, or wait 5 minutes. Customers then see a Monthly / Annual switch on the plans page and the landing page. **Deprecate** on the monthly plan in Platform → Plans hides its annual price too.
+
+   Don't change `code` or `price_amount` of an annual row that workspaces are billed on: their PayPal agreements are on the old plan. Hide it (`is_active = false`) and create a new plan instead.
+
+### Billing behaviour to know
+
+- **Monthly → annual** and **annual → monthly** are scheduled for the renewal date: the agreement is revised straight away, nothing is charged that day, and PayPal bills the new price from the next billing date. The customer can undo the switch until then.
+- **Upgrades within annual** charge the yearly difference **prorated** over what is left of the paid year. Upgrades within monthly charge the plain monthly difference, as before.
+- **Cancelling an annual plan** keeps access until the end of the paid year, with no refund. The hourly `reconcile-subscriptions` run sends billing admins a **renewal reminder** (in-app and email) 7 days before each annual charge.
+- **Refunds** are issued by platform admins from **Platform → Billing → subscription → Invoices → Refund** (full or partial, optionally ending access). Refunds made in the PayPal dashboard sync back through the webhook. Each refund is in the workspace's audit log, and the invoice shows "Partially refunded" / "Refunded".
 
 ### E. Existing projects and migration history
 

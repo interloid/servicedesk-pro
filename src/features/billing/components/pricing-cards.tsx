@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowUpCircle,
   Building2,
+  CalendarClock,
   Check,
   Clock,
   Crown,
@@ -21,6 +22,12 @@ import {
 } from "lucide-react";
 
 import { FormattedPlan } from "../types";
+import {
+  intervalAdjective,
+  upgradeAmount as proratedUpgradeAmount,
+  yearlySaving,
+  yearlySavingPercent,
+} from "../lib/billing-interval";
 import { toast } from "sonner";
 import { changeTenantPlanAction } from "../billing-actions";
 import { usePaymentRedirect } from "../hooks/use-payment-redirect";
@@ -95,6 +102,10 @@ export function PricingCards({
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [isUndoConfirmOpen, setIsUndoConfirmOpen] = useState(false);
   const [downgradeOpen, setDowngradeOpen] = useState(false);
+  // A move to the other billing interval: always takes effect at renewal.
+  const [intervalTarget, setIntervalTarget] = useState<FormattedPlan | null>(
+    null,
+  );
 
   // ONLY a cancellation that did not come from the app locks plan changes.
   //
@@ -134,6 +145,23 @@ export function PricingCards({
     });
   };
 
+  const announceIntervalSwitch = (
+    plan: FormattedPlan,
+    effectiveAt: string | null,
+  ) => {
+    const when = effectiveAt
+      ? new Date(effectiveAt).toLocaleDateString(undefined, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : "your next renewal";
+
+    toast.success(`Switching to ${intervalAdjective(plan.interval)} billing`, {
+      description: `From ${when}, you'll be billed ${plan.price}${plan.priceSuffix}. Nothing is charged today.`,
+    });
+  };
+
   const executePlanSwitch = (plan: FormattedPlan) => {
     const scheduledToName = billingData?.scheduledChange?.planName
       ? billingData.scheduledChange.planName.trim().toLowerCase()
@@ -169,8 +197,13 @@ export function PricingCards({
         }
 
         if (res.scheduled) {
-          announceScheduled(plan.name, res.effectiveAt ?? null);
+          if (currentPlan && plan.interval !== currentPlan.interval) {
+            announceIntervalSwitch(plan, res.effectiveAt ?? null);
+          } else {
+            announceScheduled(plan.name, res.effectiveAt ?? null);
+          }
           setSelectedPlanForSwitch(null);
+          setIntervalTarget(null);
           router.refresh();
           return;
         }
@@ -223,6 +256,49 @@ export function PricingCards({
 
   const currentPrice = currentPlan?.priceValue ?? null;
   const freePlan = plans.find((plan) => plan.priceValue === 0);
+
+  // ---- Monthly / Annual ----------------------------------------------------
+  //
+  // One card per tier, at the chosen interval; a tier with no annual price
+  // (Free) shows its monthly card either way. Starts on the interval the
+  // workspace is billed on.
+  const hasAnnual = plans.some((plan) => plan.interval === "year");
+  const [billingInterval, setBillingInterval] = useState<"month" | "year">(
+    currentPlan?.interval ?? "month",
+  );
+  const interval = hasAnnual ? billingInterval : "month";
+  const tiers = [...new Set(plans.map((plan) => plan.tier))];
+  const visiblePlans = tiers
+    .map(
+      (tier) =>
+        plans.find((p) => p.tier === tier && p.interval === interval) ??
+        plans.find((p) => p.tier === tier && p.interval === "month") ??
+        plans.find((p) => p.tier === tier),
+    )
+    .filter((plan): plan is FormattedPlan => Boolean(plan));
+  const monthlyOfTier = (tier: string) =>
+    plans.find((p) => p.tier === tier && p.interval === "month") ?? null;
+  const bestSavingPercent = Math.max(
+    0,
+    ...plans
+      .filter((plan) => plan.interval === "year")
+      .map((plan) => {
+        const monthly = monthlyOfTier(plan.tier);
+        return monthly
+          ? yearlySavingPercent(monthly.chargeValue, plan.chargeValue)
+          : 0;
+      }),
+  );
+  // Paid -> paid on the other interval: scheduled for the renewal date.
+  // Only with a live PayPal agreement to revise: without one the server opens
+  // a new checkout that charges today, which the "nothing is charged today"
+  // dialog must not promise.
+  const isIntervalChange = (plan: FormattedPlan) =>
+    currentPlan !== null &&
+    billingData?.hasLiveAgreement === true &&
+    currentPlan.priceValue > 0 &&
+    plan.priceValue > 0 &&
+    plan.interval !== currentPlan.interval;
 
   const canCancelCurrent =
     Boolean(billingData) &&
@@ -279,6 +355,19 @@ export function PricingCards({
       return;
     }
 
+    // Another cadence of the same tier, or a higher tier on the other
+    // cadence: one scheduled switch, explained by its own dialog. A LOWER tier
+    // on the other cadence is a downgrade first (seat checks and all).
+    if (
+      isIntervalChange(plan) &&
+      (plan.tier === currentPlan?.tier ||
+        currentPrice === null ||
+        plan.priceValue >= currentPrice)
+    ) {
+      setIntervalTarget(plan);
+      return;
+    }
+
     if (currentPrice !== null && plan.priceValue < currentPrice) {
       setDowngradeTarget(plan);
       setDowngradeOpen(true);
@@ -308,10 +397,30 @@ export function PricingCards({
     target !== null &&
     target.priceValue > currentPrice;
 
+  const isAnnualUpgrade = isUpgradeTarget && target?.interval === "year";
+  // The same figure the subscription function charges: the plain difference
+  // on monthly, the difference prorated over the rest of the paid year on
+  // annual.
   const upgradeAmount =
     isUpgradeTarget && target
-      ? Math.round(Math.max(0, target.priceValue - currentPlanRate) * 100) / 100
+      ? proratedUpgradeAmount({
+          current: currentPlan
+            ? {
+                billing_interval: currentPlan.interval,
+                price_amount: currentPlanRate || currentPlan.chargeValue,
+              }
+            : null,
+          target: {
+            billing_interval: target.interval,
+            price_amount: target.chargeValue,
+          },
+          periodStart: billingData?.periodStartRaw ?? null,
+          periodEnd: billingData?.renewalDateRaw ?? null,
+          now: new Date(),
+        })
       : 0;
+  const per = (plan: FormattedPlan | null) =>
+    plan?.interval === "year" ? "/yr" : "/mo";
 
   const dialogTiming = (() => {
     if (!target) {
@@ -324,11 +433,13 @@ export function PricingCards({
         : `Confirm your ${target.name} subscription`,
 
       body: isUpgradeTarget
-        ? `You'll pay $${upgradeAmount.toFixed(2)} today to upgrade from ${
+        ? `You'll pay $${upgradeAmount.toFixed(2)} today${
+            isAnnualUpgrade ? " (prorated for the rest of your year)" : ""
+          } to upgrade from ${
             currentPlan?.name ?? "your current plan"
-          } ($${currentPlanRate.toFixed(2)}/month) to ${
+          } ($${currentPlanRate.toFixed(2)}${per(currentPlan)}) to ${
             target.name
-          } ($${target.priceValue.toFixed(2)}/month). Your ${
+          } ($${target.chargeValue.toFixed(2)}${per(target)}). Your ${
             target.name
           } plan will be activated immediately, and you'll be charged ${
             target.price
@@ -345,10 +456,81 @@ export function PricingCards({
     };
   })();
 
+  const intervalSaving =
+    intervalTarget && intervalTarget.interval === "year"
+      ? yearlySaving(
+          monthlyOfTier(intervalTarget.tier)?.chargeValue ?? 0,
+          intervalTarget.chargeValue,
+        )
+      : 0;
+
   return (
     <>
-      <div className="flex flex-wrap items-stretch justify-center gap-5 xl:gap-6">
-        {plans.map((plan, planIdx) => {
+      {/* Always shown, so the choice is visible. Annual is disabled (with
+          the reason) until an annual price is on offer. */}
+      <div className="flex w-full flex-col items-center gap-2">
+        <div
+          role="group"
+          aria-label="Billing period"
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+        >
+          {(["month", "year"] as const).map((value) => {
+            const disabled = value === "year" && !hasAnnual;
+            const selected = interval === value && !disabled;
+
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                aria-disabled={disabled}
+                disabled={disabled}
+                title={
+                  disabled ? "Annual billing isn't available yet" : undefined
+                }
+                onClick={() => setBillingInterval(value)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand-accent/30",
+                  selected
+                    ? "bg-brand-accent text-brand-accent-foreground shadow-sm"
+                    : "text-slate-600 hover:text-foreground",
+                  disabled &&
+                    "cursor-not-allowed text-slate-400 hover:text-slate-400",
+                )}
+              >
+                {value === "month" ? "Monthly" : "Annual"}
+                {value === "year" && bestSavingPercent > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-px text-[10px] font-bold",
+                      selected
+                        ? "bg-white/20 text-brand-accent-foreground"
+                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",
+                    )}
+                  >
+                    Save up to {bestSavingPercent}%
+                  </span>
+                )}
+                {disabled && (
+                  <span className="rounded-full bg-slate-100 px-1.5 py-px text-[10px] font-bold text-slate-500 dark:bg-muted">
+                    Soon
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-slate-500">
+          {!hasAnnual
+            ? "Billed monthly. Annual billing isn't available yet."
+            : interval === "year"
+              ? "Billed once a year. Switching from monthly takes effect at your next renewal."
+              : "Billed every month. Cancel or change any time."}
+        </p>
+      </div>
+
+      <div className="flex w-full flex-wrap items-stretch justify-center gap-5 xl:gap-6">
+        {visiblePlans.map((plan, planIdx) => {
           const planId = (plan.id || "").trim().toLowerCase();
           const planCode = (plan.code || "").trim().toLowerCase();
           const planName = (plan.name || "").trim().toLowerCase();
@@ -367,14 +549,33 @@ export function PricingCards({
           const isLoadingThis =
             isPending && loadingPlanCode?.toLowerCase() === planId;
 
-          const isDowngrade =
-            currentPrice !== null && plan.priceValue < currentPrice;
+          const isSameTierOtherInterval =
+            currentPlan !== null &&
+            !isCurrent &&
+            plan.tier === currentPlan.tier &&
+            plan.interval !== currentPlan.interval;
 
-          const previousPlan = planIdx > 0 ? plans[planIdx - 1] : null;
+          const isDowngrade =
+            !isSameTierOtherInterval &&
+            currentPrice !== null &&
+            plan.priceValue < currentPrice;
+
+          const annualSavingText = (() => {
+            if (plan.interval !== "year") return null;
+            const monthly = monthlyOfTier(plan.tier);
+            const saved = monthly
+              ? yearlySaving(monthly.chargeValue, plan.chargeValue)
+              : 0;
+            return saved > 0
+              ? `$${(plan.chargeValue / 12).toFixed(2)}/mo billed yearly · save $${saved.toFixed(0)}`
+              : `$${(plan.chargeValue / 12).toFixed(2)}/mo billed yearly`;
+          })();
+
+          const previousPlan = planIdx > 0 ? visiblePlans[planIdx - 1] : null;
 
           const prevFeatureMap = new Map<string, string | number | undefined>();
 
-          plans.slice(0, planIdx).forEach((previous) => {
+          visiblePlans.slice(0, planIdx).forEach((previous) => {
             previous.features?.forEach((feature) => {
               const key = feature.label.toLowerCase().split(":")[0].trim();
               prevFeatureMap.set(
@@ -405,11 +606,13 @@ export function PricingCards({
 
           const ctaLabel = isCurrent
             ? "Manage plan"
-            : currentPrice === null
-              ? `Choose ${plan.name}`
-              : isDowngrade
-                ? `Downgrade to ${plan.name}`
-                : `Upgrade to ${plan.name}`;
+            : isSameTierOtherInterval
+              ? `Switch to ${intervalAdjective(plan.interval)} billing`
+              : currentPrice === null
+                ? `Choose ${plan.name}`
+                : isDowngrade
+                  ? `Downgrade to ${plan.name}`
+                  : `Upgrade to ${plan.name}`;
 
           return (
             <Card
@@ -482,6 +685,9 @@ export function PricingCards({
                     {plan.priceSuffix}
                   </span>
                 </div>
+                <p className="mt-1 min-h-4 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  {annualSavingText ?? ""}
+                </p>
 
                 <div className="mt-5 flex min-h-11.5 items-center gap-2.5 rounded-lg bg-slate-50 px-3.5 py-2.5 dark:bg-muted/40">
                   <Users className="h-4 w-4 shrink-0 text-slate-400" />
@@ -761,7 +967,8 @@ export function PricingCards({
                             </span>
 
                             <span className="font-semibold text-foreground tabular-nums">
-                              ${target.priceValue?.toFixed(2)}/mo
+                              ${target.chargeValue.toFixed(2)}
+                              {per(target)}
                             </span>
                           </div>
 
@@ -777,6 +984,15 @@ export function PricingCards({
                             </div>
                           )}
 
+                          {isAnnualUpgrade && (
+                            <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+                              <span>Prorated for the rest of your year</span>
+                              <span>
+                                until {renewalDate ?? "your renewal date"}
+                              </span>
+                            </div>
+                          )}
+
                           <div className="flex items-center justify-between gap-4 border-t border-border pt-2 text-sm">
                             <span className="font-semibold text-foreground">
                               Amount due today
@@ -788,9 +1004,16 @@ export function PricingCards({
                           </div>
 
                           <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-                            <span>From next month</span>
+                            <span>
+                              {isAnnualUpgrade
+                                ? "From your next renewal"
+                                : "From next month"}
+                            </span>
 
-                            <span>${target.priceValue?.toFixed(2)}/mo</span>
+                            <span>
+                              ${target.chargeValue.toFixed(2)}
+                              {per(target)}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -828,6 +1051,89 @@ export function PricingCards({
             >
               {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Confirm switch
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={intervalTarget !== null}
+        onOpenChange={(open) => !open && !isPending && setIntervalTarget(null)}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-background p-5 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.25)] ring-0">
+          <AlertDialogHeader className="flex-row items-start gap-3.5 pr-6 text-left">
+            <span
+              aria-hidden
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"
+            >
+              <CalendarClock className="size-5" strokeWidth={1.75} />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <AlertDialogTitle className="font-heading text-lg font-bold tracking-tight text-foreground">
+                {intervalTarget && intervalTarget.tier === currentPlan?.tier
+                  ? `Switch to ${intervalAdjective(intervalTarget.interval)} billing?`
+                  : `Move to ${intervalTarget?.name ?? "the new plan"}?`}
+              </AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="space-y-3 text-sm leading-relaxed text-slate-500">
+                  <p>
+                    Nothing is charged today. You keep{" "}
+                    {currentPlan?.name ?? "your current plan"} until{" "}
+                    {renewalDate ?? "your next renewal"}, then PayPal bills{" "}
+                    <span className="font-semibold text-foreground">
+                      {intervalTarget?.price}
+                      {intervalTarget?.priceSuffix}
+                    </span>{" "}
+                    for {intervalTarget?.name}.
+                  </p>
+                  {intervalSaving > 0 && (
+                    <p className="font-medium text-emerald-700 dark:text-emerald-400">
+                      That saves ${intervalSaving.toFixed(0)} a year compared
+                      with paying monthly.
+                    </p>
+                  )}
+                  {intervalTarget?.interval === "year" && (
+                    <p>
+                      Annual plans renew automatically. We&apos;ll remind you a
+                      week before each renewal, and annual payments aren&apos;t
+                      refunded if you cancel mid-year.
+                    </p>
+                  )}
+                  {intervalTarget &&
+                    currentPlan &&
+                    intervalTarget.tier !== currentPlan.tier && (
+                      <ModalNotice icon={Info} tone="neutral">
+                        Need {intervalTarget.name.replace(/ Annual$/, "")}
+                        &apos;s features now? Upgrade on your current{" "}
+                        {intervalAdjective(currentPlan.interval)} billing first,
+                        then switch billing.
+                      </ModalNotice>
+                    )}
+                </div>
+              </AlertDialogDescription>
+            </div>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="-mx-5 -mb-5 mt-1 flex flex-col-reverse gap-3 border-t border-border bg-slate-50/60 px-5 py-4 sm:flex-row sm:justify-end dark:bg-muted/30">
+            <AlertDialogCancel
+              disabled={isPending}
+              className={cn(MODAL_BUTTON, "mt-0 w-full bg-card sm:w-auto")}
+            >
+              Not now
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                if (intervalTarget) executePlanSwitch(intervalTarget);
+              }}
+              className={cn(
+                MODAL_BUTTON,
+                MODAL_BUTTON_PRIMARY,
+                "w-full sm:w-auto",
+              )}
+            >
+              {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Schedule the switch
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

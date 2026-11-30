@@ -102,6 +102,12 @@ export function toFeedItem(row: NotificationRow): NotificationFeedItem {
     kind: row.type,
     slaType: typeof payload.sla_type === "string" ? payload.sla_type : null,
     ticketId: typeof payload.ticket_id === "string" ? payload.ticket_id : null,
+    // Only a plain in-workspace path: the payload never sends anyone off-site.
+    linkPath:
+      typeof payload.link_path === "string" &&
+      /^\/[A-Za-z0-9/_-]*$/.test(payload.link_path)
+        ? payload.link_path
+        : null,
     title,
     subtitle,
     time: formatRelative(row.created_at),

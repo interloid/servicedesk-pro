@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createPayPalTokenProvider } from "../_shared/paypal-auth.ts";
 import { auditHeaders } from "../_shared/audit-headers.ts";
 import { isServiceRole } from "../_shared/service-role.ts";
+import { refundForPlatform } from "./refund.ts";
 import {
   storePayPalPaymentMethod,
   type AdminClient,
@@ -18,8 +19,11 @@ import {
   logBilling,
   nextBillingTime,
   PLAN_COLUMNS,
+  intervalAdjective,
+  intervalOf,
   priceOf,
-  round2,
+  upgradeAmount,
+  chargeOf,
   seatsOf,
   SUBSCRIPTION_COLUMNS,
   type BillingAdminClient,
@@ -278,7 +282,7 @@ async function createPaypalOrder(params: {
       intent: "CAPTURE",
       purchase_units: [
         {
-          description: params.description,
+          description: params.description.slice(0, 127),
           custom_id: params.customId,
           amount: {
             currency_code: "USD",
@@ -898,7 +902,7 @@ async function recordUpgradeInvoice(
       billing_email: capture.payerEmail ?? params.billingEmail ?? undefined,
       paypal_subscription_id: sub.paypal_subscription_id,
       next_billing_date: sub.current_period_end,
-      next_billing_amount: priceOf(plan),
+      next_billing_amount: chargeOf(plan),
     },
     { onConflict: "paypal_txn_id", ignoreDuplicates: true },
   );
@@ -955,6 +959,47 @@ Deno.serve(async (req) => {
       }
 
       return await closeForPlatform(createAdminClient(), tenantSlug);
+    }
+
+    // Platform console only: a platform admin refunds one paid invoice, in
+    // full or in part (supabase/functions/subscription/refund.ts).
+    if (action === "platform-refund") {
+      if (!isServiceRole(req, SUPABASE_SERVICE_ROLE_KEY)) {
+        return Response.json(
+          { success: false, message: "Forbidden." },
+          { status: 403 },
+        );
+      }
+
+      const actorId =
+        typeof body?.actorId === "string" &&
+        /^[0-9a-f-]{36}$/i.test(body.actorId)
+          ? body.actorId
+          : null;
+      const refundAdmin = createAdminClient(
+        actorId ? auditHeaders(req, actorId) : {},
+      );
+      const rawAmount = body?.amount;
+
+      return await refundForPlatform(
+        {
+          admin: refundAdmin,
+          baseUrl: BASE_URL!,
+          getAccessToken,
+          endAccess: (slug) => closeForPlatform(refundAdmin, slug),
+        },
+        {
+          tenantSlug,
+          invoiceId: String(body?.invoiceId ?? ""),
+          amount:
+            rawAmount === null || rawAmount === undefined
+              ? null
+              : Number(rawAmount),
+          reason: String(body?.reason ?? "").slice(0, 500),
+          endAccess: body?.endAccess === true,
+          actorId,
+        },
+      );
     }
 
     // Where PayPal hands the buyer back when a revise needs their approval.
@@ -1539,7 +1584,7 @@ Deno.serve(async (req) => {
                 success: true,
                 message: UPGRADE_PENDING_MESSAGE,
                 planName: plan.name,
-                nextBilling: priceOf(plan),
+                nextBilling: chargeOf(plan),
                 subscriptionId: agreementId,
               },
           { status: stuck ? 502 : 200 },
@@ -1581,7 +1626,7 @@ Deno.serve(async (req) => {
                 success: true,
                 message: UPGRADE_PENDING_MESSAGE,
                 planName: plan.name,
-                nextBilling: priceOf(plan),
+                nextBilling: chargeOf(plan),
                 subscriptionId: agreementId,
               },
           { status: stuck ? 502 : 200 },
@@ -1616,7 +1661,7 @@ Deno.serve(async (req) => {
           success: true,
           message: UPGRADE_PENDING_MESSAGE,
           planName: plan.name,
-          nextBilling: priceOf(plan),
+          nextBilling: chargeOf(plan),
           subscriptionId: agreementId,
           approvalUrl: revise.approveUrl,
         });
@@ -1660,7 +1705,7 @@ Deno.serve(async (req) => {
         success: true,
         message: "Payment received. Your new plan is active.",
         planName: plan.name,
-        nextBilling: priceOf(plan),
+        nextBilling: chargeOf(plan),
         subscriptionId: agreementId,
       });
     }
@@ -2079,8 +2124,19 @@ Deno.serve(async (req) => {
     const sub = await reconcilePendingCheckout(admin, existing);
     const currentPlan = await loadPlan(admin, sub.plan_id);
 
+    // Monthly equivalents: they RANK plans (is this an upgrade?) and spot
+    // Free (0). What PayPal actually charges is chargeOf(plan).
     const currentPrice = priceOf(currentPlan);
     const targetPrice = priceOf(targetPlan);
+    const targetCharge = chargeOf(targetPlan);
+
+    // Monthly <-> annual on a paid plan. It never takes a one-time payment:
+    // the agreement is revised now and bills the new plan from its next
+    // billing date, while the period already paid runs out on the old plan.
+    const isIntervalSwitch =
+      currentPlan !== null &&
+      currentPrice > 0 &&
+      intervalOf(currentPlan) !== intervalOf(targetPlan);
 
     const agreementId = sub.paypal_subscription_id;
     const lookup = agreementId ? await paypal.get(agreementId) : null;
@@ -2100,7 +2156,9 @@ Deno.serve(async (req) => {
       paypal_status: lookup?.status,
       current_plan: currentPlan?.name,
       target_plan: targetPlan.name,
-      amount: targetPrice,
+      amount: targetCharge,
+      interval: intervalOf(targetPlan),
+      interval_switch: isIntervalSwitch,
     });
 
     if (sub.plan_id === targetPlan.id && !sub.next_plan_id) {
@@ -2268,7 +2326,7 @@ Deno.serve(async (req) => {
               message: "Please complete your PayPal checkout.",
               subscriptionId: sub.pending_paypal_subscription_id,
               approvalUrl: approveUrl,
-              amountDue: targetPrice,
+              amountDue: targetCharge,
             });
           }
 
@@ -2336,7 +2394,7 @@ Deno.serve(async (req) => {
         paypal_subscription_id: created.subscriptionId,
         current_plan: currentPlan?.name,
         target_plan: targetPlan.name,
-        amount: targetPrice,
+        amount: targetCharge,
       });
 
       return Response.json({
@@ -2344,17 +2402,28 @@ Deno.serve(async (req) => {
         message: "PayPal subscription created successfully.",
         subscriptionId: created.subscriptionId,
         approvalUrl: created.approvalUrl,
-        amountDue: targetPrice,
+        amountDue: targetCharge,
       });
     }
 
-    // ---- Paid -> Paid downgrade : scheduled, same agreement --------------
+    // ---- Paid -> Paid downgrade, or monthly <-> annual : scheduled -------
+    //
+    // Both keep the plan already paid for until periodEnd and let PayPal bill
+    // the new plan from the next billing date. A monthly customer moving to
+    // annual pays the yearly price on their next renewal -- no double charge,
+    // no credit to compute -- and an annual customer moving to monthly keeps
+    // the year they paid for.
     const periodEnd = sub.current_period_end
       ? new Date(sub.current_period_end)
       : null;
     const hasPaidTime = periodEnd !== null && periodEnd.getTime() > Date.now();
+    const changeKind = isIntervalSwitch ? "interval-switch" : "downgrade";
 
-    if (targetPrice < currentPrice && hasPaidTime && periodEnd) {
+    if (
+      (targetPrice < currentPrice || isIntervalSwitch) &&
+      hasPaidTime &&
+      periodEnd
+    ) {
       // ASK PAYPAL FIRST, then record what it actually accepted.
       //
       // The schedule used to be written before this call, on the reasoning
@@ -2373,13 +2442,16 @@ Deno.serve(async (req) => {
       );
 
       if (!revise.ok) {
-        console.error("[billing] downgrade revise failed; nothing scheduled:", {
-          tenant_id: tenantId,
-          paypal_subscription_id: agreementId,
-          current_plan: currentPlan?.name,
-          target_plan: targetPlan.name,
-          issue: revise.issue,
-        });
+        console.error(
+          `[billing] ${changeKind} revise failed; nothing scheduled:`,
+          {
+            tenant_id: tenantId,
+            paypal_subscription_id: agreementId,
+            current_plan: currentPlan?.name,
+            target_plan: targetPlan.name,
+            issue: revise.issue,
+          },
+        );
 
         return Response.json(
           {
@@ -2415,7 +2487,7 @@ Deno.serve(async (req) => {
           });
         }
 
-        logBilling("downgrade.awaiting-approval", {
+        logBilling(`${changeKind}.awaiting-approval`, {
           tenant_id: tenantId,
           paypal_subscription_id: agreementId,
           current_plan: currentPlan?.name,
@@ -2462,12 +2534,12 @@ Deno.serve(async (req) => {
         );
       }
 
-      logBilling("downgrade.scheduled", {
+      logBilling(`${changeKind}.scheduled`, {
         tenant_id: tenantId,
         paypal_subscription_id: agreementId,
         current_plan: currentPlan?.name,
         target_plan: targetPlan.name,
-        amount: targetPrice,
+        amount: targetCharge,
         effective_at: periodEnd.toISOString(),
         revised: true,
         needs_approval: false,
@@ -2477,8 +2549,11 @@ Deno.serve(async (req) => {
         success: true,
         scheduled: true,
         effectiveAt: periodEnd.toISOString(),
-        message:
-          "Plan change scheduled. Your current plan stays active until the end of the billing period.",
+        message: isIntervalSwitch
+          ? `You'll switch to ${intervalAdjective(intervalOf(targetPlan))} ` +
+            `billing on your next renewal, when $${targetCharge.toFixed(2)} ` +
+            `will be charged. Nothing is charged today.`
+          : "Plan change scheduled. Your current plan stays active until the end of the billing period.",
         subscriptionId: agreementId,
         approvalUrl: null,
         amountDue: 0,
@@ -2487,10 +2562,25 @@ Deno.serve(async (req) => {
 
     // ---- Paid -> Paid upgrade --------------------------------------------
     //
-    // The difference, and nothing else: Pro $29 -> Business $59 is $30 today.
-    // No prorated days, no credit for unused time -- the tenant has already
-    // paid $29 for this period and pays the $30 that makes it a $59 period.
-    const amountDue = round2(Math.max(0, targetPrice - currentPrice));
+    // Monthly: the difference, and nothing else -- Pro $29 -> Business $59
+    // is $30 today. The tenant has already paid $29 for this period and pays
+    // the $30 that makes it a $59 period.
+    //
+    // Annual: the yearly difference PRORATED over what is left of the paid
+    // year, since charging a full year's difference in month eleven would
+    // bill for time the customer never gets.
+    //
+    // A cadence switch with no paid time left lands here too and is never
+    // charged: the agreement bills the new plan on its next date.
+    const amountDue = isIntervalSwitch
+      ? 0
+      : upgradeAmount({
+          current: currentPlan,
+          target: targetPlan,
+          periodStart: sub.current_period_start,
+          periodEnd: sub.current_period_end,
+          now: new Date(),
+        });
 
     if (amountDue > 0) {
       // An upgrade order this tenant already started. It must be resolved
@@ -2541,12 +2631,21 @@ Deno.serve(async (req) => {
           )?.find((link) => link.rel === "approve")?.href;
 
           if (approveUrl) {
+            // What the open order actually asks for: a prorated annual amount
+            // drifts by the day, and the buyer must be told the order's figure.
+            const orderAmount = Number(
+              (
+                existingOrder.purchase_units as
+                  Array<{ amount?: { value?: string } }> | undefined
+              )?.[0]?.amount?.value ?? amountDue,
+            );
+
             logBilling("upgrade.order-resumed", {
               tenant_id: tenantId,
               paypal_subscription_id: agreementId,
               order_id: sub.pending_order_id,
               target_plan: targetPlan.name,
-              amount: amountDue,
+              amount: orderAmount,
             });
 
             return Response.json({
@@ -2555,16 +2654,22 @@ Deno.serve(async (req) => {
                 "Upgrade payment created. Please complete payment to activate your new plan.",
               subscriptionId: sub.pending_order_id,
               approvalUrl: approveUrl,
-              amountDue,
+              amountDue: orderAmount,
             });
           }
         }
       }
 
+      const brandName = (await getPlatformBrand(admin)).platformName;
+      const currentCharge = chargeOf(currentPlan);
       const description =
-        `${(await getPlatformBrand(admin)).platformName} ${targetPlan.name} upgrade ` +
-        `($${targetPrice.toFixed(2)} - $${currentPrice.toFixed(2)} ` +
-        `${currentPlan?.name ?? "current plan"})`;
+        intervalOf(targetPlan) === "year"
+          ? `${brandName} ${targetPlan.name} upgrade (prorated for the rest ` +
+            `of the year: $${targetCharge.toFixed(2)} - ` +
+            `$${currentCharge.toFixed(2)} ${currentPlan?.name ?? "current plan"})`
+          : `${brandName} ${targetPlan.name} upgrade ` +
+            `($${targetCharge.toFixed(2)} - $${currentCharge.toFixed(2)} ` +
+            `${currentPlan?.name ?? "current plan"})`;
 
       const order = await createPaypalOrder({
         amount: amountDue,

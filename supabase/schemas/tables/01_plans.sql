@@ -16,7 +16,22 @@ create table if not exists public.plans
 
     description text,
 
-    price_month numeric(10,2) not null default 0,
+    -- What PayPal charges every billing_interval.
+    price_amount numeric(10,2) not null default 0,
+
+    -- 'month' or 'year'. A PayPal billing plan has one frequency, so an annual
+    -- price is its own row (and its own PayPal plan under the same product).
+    billing_interval text not null default 'month',
+
+    -- Groups the monthly and annual rows of one offering ('free', 'pro',
+    -- 'business'). Both rows share features_json and the limits.
+    tier text not null,
+
+    -- The monthly equivalent, for ranking plans across intervals and for MRR.
+    -- Never charge this: charge price_amount.
+    price_month numeric(10,2) generated always as (
+        round(price_amount / case billing_interval when 'year' then 12 else 1 end, 2)
+    ) stored,
 
     seat_limit integer not null,
 
@@ -37,7 +52,17 @@ create table if not exists public.plans
     updated_at timestamptz not null default now(),
 
     constraint chk_plan_price
-        check (price_month >= 0),
+        check (price_amount >= 0),
+
+    constraint plans_billing_interval_check
+        check (billing_interval in ('month', 'year')),
+
+    -- Free is monthly only: `price_month = 0` identifies the Free plan.
+    constraint chk_annual_is_paid
+        check (billing_interval = 'month' or price_amount > 0),
+
+    constraint plans_tier_interval_key
+        unique (tier, billing_interval),
 
     constraint chk_seat_limit
         check (seat_limit >= 1),

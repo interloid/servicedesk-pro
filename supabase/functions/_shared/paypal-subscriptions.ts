@@ -15,6 +15,15 @@
 // revive a CANCELLED agreement.
 
 import { storePayPalPaymentMethod } from "./paypal-payment-method.ts";
+import { chargeOf, intervalOf } from "./billing-interval.ts";
+
+export {
+  chargeOf,
+  classifyPlanChange,
+  intervalAdjective,
+  intervalOf,
+  upgradeAmount,
+} from "./billing-interval.ts";
 
 // PayPal responses are free-form JSON; each reader validates the fields it
 // needs.
@@ -96,18 +105,33 @@ export const HEALTHY_PAYMENT_STATE = {
   grace_period_ends_at: null,
 } as const;
 
-export const PLAN_COLUMNS = "id, name, code, price_month, seat_limit";
+export const PLAN_COLUMNS =
+  "id, name, code, tier, billing_interval, price_amount, price_month, seat_limit";
 
 export type PlanRow = {
   id: string;
   name: string;
   code: string;
+  tier: string;
+  billing_interval: string;
+  /** What PayPal charges every billing_interval. */
+  price_amount: number | string;
+  /** Generated monthly equivalent: rank by it, never charge it. */
   price_month: number | string;
   seat_limit: number | null;
 };
 
+/**
+ * The monthly equivalent, for COMPARING plans (upgrade vs downgrade, Free is
+ * 0). Money that is charged or shown as "next payment" uses chargeOf().
+ */
 export function priceOf(plan: PlanRow | null | undefined): number {
   return Number(plan?.price_month ?? 0);
+}
+
+/** "$290.00/year" -- what this plan bills, for messages. */
+export function describeCharge(plan: PlanRow | null | undefined): string {
+  return `$${chargeOf(plan).toFixed(2)}/${intervalOf(plan)}`;
 }
 
 export function seatsOf(plan: PlanRow | null | undefined): number {
@@ -532,8 +556,13 @@ export async function applyApprovedPlanChange(
     : null;
   const hasPaidTime = periodEnd !== null && periodEnd.getTime() > Date.now();
   const isDowngrade = priceOf(plan) < priceOf(currentPlan);
+  // Monthly <-> annual is scheduled like a downgrade: the paid period runs
+  // out on the plan it was paid for, and PayPal bills the new plan from the
+  // next billing date.
+  const isIntervalSwitch =
+    currentPlan !== null && intervalOf(plan) !== intervalOf(currentPlan);
 
-  if (isDowngrade && hasPaidTime && periodEnd) {
+  if ((isDowngrade || isIntervalSwitch) && hasPaidTime && periodEnd) {
     await admin
       .from("subscriptions")
       .update({
@@ -548,14 +577,17 @@ export async function applyApprovedPlanChange(
       })
       .eq("tenant_id", sub.tenant_id);
 
-    logBilling("downgrade.scheduled", {
-      tenant_id: sub.tenant_id,
-      paypal_subscription_id: sub.paypal_subscription_id,
-      current_plan: currentPlan?.name,
-      target_plan: plan.name,
-      effective_at: periodEnd.toISOString(),
-      context: params.context,
-    });
+    logBilling(
+      isIntervalSwitch ? "interval-switch.scheduled" : "downgrade.scheduled",
+      {
+        tenant_id: sub.tenant_id,
+        paypal_subscription_id: sub.paypal_subscription_id,
+        current_plan: currentPlan?.name,
+        target_plan: plan.name,
+        effective_at: periodEnd.toISOString(),
+        context: params.context,
+      },
+    );
 
     return { scheduledFor: periodEnd.toISOString() };
   }

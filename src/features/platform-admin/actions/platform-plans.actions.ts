@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { MAX_PLAN_LIMIT, PLAN_LIMIT_TOO_BIG } from "../plan-limits";
@@ -13,6 +13,7 @@ import {
 } from "../services/platform-plans.service";
 import { PLAN_FEATURES, UNLIMITED_SEATS, type PlanFeatureKey } from "../types";
 import { userErrorMessage } from "@/lib/user-error";
+import { PLAN_PRICES_TAG } from "@/features/billing/services/public-prices.service";
 
 const planSchema = z.object({
   id: z.string().uuid(),
@@ -71,6 +72,7 @@ export async function savePlatformPlanAction(input: unknown): Promise<
   // audit_logs rows belong to a workspace, and a plan belongs to none.
   console.info(`[platform] plan ${parsed.data.id} changed by ${admin.email}`);
   revalidatePath("/", "layout");
+  updateTag(PLAN_PRICES_TAG);
 
   return { success: true };
 }
@@ -141,6 +143,7 @@ export async function createPlatformPlanAction(
 
   console.info(`[platform] plan ${parsed.data.name} created by ${admin.email}`);
   revalidatePath("/", "layout");
+  updateTag(PLAN_PRICES_TAG);
 
   return { success: true };
 }
@@ -179,6 +182,7 @@ export async function setPlatformPlanActiveAction(
   }
 
   revalidatePath("/", "layout");
+  updateTag(PLAN_PRICES_TAG);
 
   return { success: true };
 }

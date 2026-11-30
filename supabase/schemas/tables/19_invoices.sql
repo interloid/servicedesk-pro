@@ -56,6 +56,11 @@ create table if not exists public.invoices
 
     balance_due numeric(10,2),
 
+    -- Sum of the completed refunds (public.refunds) against this invoice.
+    amount_refunded numeric(10,2)
+        not null
+        default 0,
+
     payment_method text,
 
     paid_at timestamptz,
@@ -80,6 +85,13 @@ create table if not exists public.invoices
 
     constraint chk_invoice_amount
         check(amount>=0),
+
+    constraint chk_invoice_amount_refunded
+        check (amount_refunded >= 0),
+
+    -- Target of tenant-consistent references (public.refunds).
+    constraint invoices_tenant_id_id_key
+        unique (tenant_id, id),
 
     -- Tenant-consistent keys (SEC-032, migration 20261112130000): a reference
     -- to another workspace-owned row must stay in the same workspace.

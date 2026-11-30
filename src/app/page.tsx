@@ -21,6 +21,7 @@ import {
 } from "@/components/shared/platform-brand";
 import { siteConfig } from "@/config/site";
 import { getCachedPlatformSettings } from "@/features/platform-admin/services/platform-settings.service";
+import { getPublicTierPrices } from "@/features/billing/services/public-prices.service";
 
 // Longer than the site-wide description, and limited to what the product does
 // today: search results quote this text.
@@ -380,7 +381,7 @@ export default async function Home() {
                 Business for the audit log and advanced roles.
               </p>
             </div>
-            <PricingPlans />
+            <PricingPlans prices={await getPublicTierPrices()} />
           </div>
         </section>
 

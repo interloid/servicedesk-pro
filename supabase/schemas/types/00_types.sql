@@ -133,7 +133,9 @@ CREATE TYPE public.invoice_status AS ENUM (
     'pending',
     'paid',
     'failed',
-    'refunded'
+    'refunded',
+    -- Part of the amount went back; amount_refunded says how much.
+    'partially_refunded'
 );
 
 

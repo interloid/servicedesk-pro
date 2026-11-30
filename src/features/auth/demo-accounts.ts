@@ -91,7 +91,7 @@ function buildAccounts(): DemoAccount[] {
         cannot: "No access to billing or security settings",
         landsOn: "the ticket queue",
       },
-      email: "emily.johnson@juniperridgeenergy.com",
+      email: "brandon.murphy@cedarhealthgroup.com",
       password: PASSWORD,
       icon: UsersRound,
       tint: "bg-violet-50 text-violet-600",
