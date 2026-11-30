@@ -744,15 +744,27 @@ begin
             'subscription',
             new.id,
             jsonb_build_object(
-                'summary', format(
-                    'Changed plan from %s to %s',
-                    coalesce(v_old_plan.name, 'unknown'),
-                    coalesce(v_new_plan.name, 'unknown')
-                ),
+                'summary',
+                case
+                    -- Same tier, other cadence: a billing switch, not a plan change.
+                    when v_old_plan.tier = v_new_plan.tier
+                         and v_old_plan.billing_interval is distinct from v_new_plan.billing_interval
+                        then format(
+                            'Switched to %s billing (%s)',
+                            case v_new_plan.billing_interval when 'year' then 'annual' else 'monthly' end,
+                            coalesce(v_new_plan.name, 'unknown')
+                        )
+                    else format(
+                        'Changed plan from %s to %s',
+                        coalesce(v_old_plan.name, 'unknown'),
+                        coalesce(v_new_plan.name, 'unknown')
+                    )
+                end,
                 'changes', jsonb_build_object(
                     'plan', jsonb_build_object('from', v_old_plan.name, 'to', v_new_plan.name),
+                    'billing_interval', jsonb_build_object('from', v_old_plan.billing_interval, 'to', v_new_plan.billing_interval),
                     'seat_limit', jsonb_build_object('from', v_old_plan.seat_limit, 'to', v_new_plan.seat_limit),
-                    'price_month', jsonb_build_object('from', v_old_plan.price_month, 'to', v_new_plan.price_month)
+                    'price_amount', jsonb_build_object('from', v_old_plan.price_amount, 'to', v_new_plan.price_amount)
                 ),
                 'related', v_related
             )
@@ -780,16 +792,27 @@ begin
        and new.next_plan_id is not null
        and not new.cancel_at_period_end then
         select * into v_next_plan from public.plans where id = new.next_plan_id;
+        select * into v_old_plan from public.plans where id = new.plan_id;
         perform public.audit_record(
             new.tenant_id,
             'update',
             'subscription',
             new.id,
             jsonb_build_object(
-                'summary', format(
-                    'Scheduled a change to the %s plan',
-                    coalesce(v_next_plan.name, 'new')
-                ),
+                'summary',
+                case
+                    when v_old_plan.tier = v_next_plan.tier
+                         and v_old_plan.billing_interval is distinct from v_next_plan.billing_interval
+                        then format(
+                            'Scheduled a switch to %s billing (%s)',
+                            case v_next_plan.billing_interval when 'year' then 'annual' else 'monthly' end,
+                            coalesce(v_next_plan.name, 'new')
+                        )
+                    else format(
+                        'Scheduled a change to the %s plan',
+                        coalesce(v_next_plan.name, 'new')
+                    )
+                end,
                 'effective_at', new.next_plan_effective_at,
                 'related', v_related
             )

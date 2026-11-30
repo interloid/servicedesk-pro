@@ -401,7 +401,9 @@ export default function NotificationsView({ data }: NotificationsViewProps) {
   const ticketHref = (item: NotificationFeedItem) =>
     item.ticketId
       ? tenantPath(tenantSlug, `${TENANT_ROUTES.TICKETS}/${item.ticketId}`)
-      : null;
+      : item.linkPath
+        ? tenantPath(tenantSlug, item.linkPath)
+        : null;
 
   const openItem = (item: NotificationFeedItem) => {
     setRead(item.id, true);

@@ -61,7 +61,7 @@ export default async function TenantBillingPage({
           eyebrow="Account"
           icon={BadgeDollarSign}
           title="Plans & pricing"
-          description="One flat monthly price per plan, with agent seats included. Change or cancel anytime."
+          description="One flat price per plan, billed monthly or yearly, with agent seats included. Change or cancel anytime."
         />
 
         {!canManageBilling ? (

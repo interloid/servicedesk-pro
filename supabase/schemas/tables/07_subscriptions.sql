@@ -104,6 +104,10 @@ create table if not exists public.subscriptions
 
     grace_period_ends_at timestamptz,
 
+    -- The billing period (its end date) the annual renewal reminder was sent
+    -- for. Kept here, not inferred from notifications, which users can delete.
+    renewal_reminder_sent_for date,
+
     created_at timestamptz
         default now(),
 

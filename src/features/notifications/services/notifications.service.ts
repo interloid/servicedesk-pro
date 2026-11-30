@@ -317,7 +317,18 @@ export async function listNotifications(): Promise<NotificationFeedItem[]> {
     throw fail("Couldn't load your notifications.", error);
   }
 
-  return ((data as unknown as NotificationRow[] | null) ?? []).map(toFeedItem);
+  // payload_json is any JSON in the database; the feed reads it as an object.
+  return (data ?? [])
+    .map((row): NotificationRow => ({
+      ...row,
+      payload_json:
+        row.payload_json !== null &&
+        typeof row.payload_json === "object" &&
+        !Array.isArray(row.payload_json)
+          ? row.payload_json
+          : null,
+    }))
+    .map(toFeedItem);
 }
 
 export async function markNotificationRead(

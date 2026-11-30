@@ -82,20 +82,6 @@ export async function updateInvoiceStorage(
   }
 }
 
-export async function refundInvoice(paypalTxnId: string) {
-  const { error } = await admin
-    .from("invoices")
-    .update({
-      status: "refunded",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("paypal_txn_id", paypalTxnId);
-
-  if (error) {
-    throw error;
-  }
-}
-
 export async function failInvoice(paypalTxnId: string) {
   const { error } = await admin
     .from("invoices")

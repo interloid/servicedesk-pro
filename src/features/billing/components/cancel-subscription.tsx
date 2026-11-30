@@ -31,6 +31,7 @@ import type { BillingDashboardData } from "../services/billing-dashboard.service
 import type { FormattedPlan } from "../types";
 import { MODAL_BUTTON } from "./modal-buttons";
 import { ModalNotice } from "@/components/shared/modal-notice";
+import { SwitchBillingIntervalButton } from "./switch-billing-interval-button";
 
 // Matches the destructive confirm on the downgrade dialog: outlined red rather
 // than solid, so the dismissive action stays the visually quieter one.
@@ -80,6 +81,14 @@ export function CancelSubscriptionDialog({
   const scheduledChange = billingData.scheduledChange;
 
   const isFreePlan = plan.rateValue === 0;
+  const isAnnual = plan.interval === "year";
+  // Offered only when it really is the cheaper or lighter commitment.
+  const retention =
+    billingData.intervalSwitch &&
+    (billingData.intervalSwitch.interval === "month" ||
+      billingData.intervalSwitch.yearlySaving > 0)
+      ? billingData.intervalSwitch
+      : null;
 
   // A cancellation is itself stored as a scheduled switch to the $0 plan, which
   // is why billingStatus reads "cancelled" while one is pending. Treating that
@@ -354,6 +363,26 @@ export function CancelSubscriptionDialog({
                         )}
                       </li>
 
+                      {isAnnual && (
+                        <li className="flex items-start gap-2">
+                          <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                          <span>
+                            Annual plans aren&apos;t refunded: your year is
+                            already paid
+                            {endsOn ? (
+                              <>
+                                {" "}
+                                through{" "}
+                                <strong className="font-semibold">
+                                  {endsOn}
+                                </strong>
+                              </>
+                            ) : null}
+                            , so cancelling only stops the next renewal.
+                          </span>
+                        </li>
+                      )}
+
                       <li className="flex items-start gap-2">
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                         <span>
@@ -375,6 +404,41 @@ export function CancelSubscriptionDialog({
                       </li>
                     </ul>
                   </ModalNotice>
+
+                  {/* Before cancelling, the other way to pay for the same
+                      plan: monthly for an annual subscriber who mostly minds
+                      the big renewal, annual for a monthly one who minds the
+                      price. Both are scheduled for the renewal date. */}
+                  {retention && (
+                    <ModalNotice
+                      icon={CalendarClock}
+                      tone="neutral"
+                      title={
+                        retention.interval === "month"
+                          ? "Rather not renew for a whole year?"
+                          : `Save $${retention.yearlySaving.toFixed(0)} a year instead`
+                      }
+                    >
+                      <p>
+                        {retention.interval === "month"
+                          ? `Switch to monthly billing at $${retention.rateValue.toFixed(2)}/month from ${endsOn ?? "your renewal date"} and keep ${plan.name}. You can cancel any month.`
+                          : `Pay $${retention.rateValue.toFixed(2)} once a year for ${plan.name} from ${endsOn ?? "your renewal date"}, instead of cancelling.`}
+                      </p>
+                      <SwitchBillingIntervalButton
+                        tenantSlug={tenantSlug}
+                        target={retention}
+                        currentPlanName={plan.name}
+                        renewalDate={endsOn}
+                        label={
+                          retention.interval === "month"
+                            ? "Switch to monthly instead"
+                            : "Switch to annual instead"
+                        }
+                        className="mt-3 h-9 rounded-lg text-xs font-semibold"
+                        onDone={close}
+                      />
+                    </ModalNotice>
+                  )}
 
                   {error && <ErrorNote>{error}</ErrorNote>}
                 </>

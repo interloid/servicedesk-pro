@@ -51,7 +51,9 @@ export function formatPlan(plan: DbPlan): FormattedPlan {
     }
   });
 
-  const priceNum = parseFloat(plan.price_month);
+  const interval = plan.billing_interval === "year" ? "year" : "month";
+  const chargeNum = parseFloat(plan.price_amount ?? plan.price_month);
+  const monthlyNum = parseFloat(plan.price_month);
   const seatLimit = plan.seat_limit;
   const storageMb = plan.storage_limit_mb ?? 0;
 
@@ -59,10 +61,19 @@ export function formatPlan(plan: DbPlan): FormattedPlan {
     id: plan.id,
     code: plan.code,
     name: plan.name,
-    price: `$${priceNum === 0 ? "0" : priceNum.toFixed(0)}`,
-    priceValue: Number.isFinite(priceNum) ? priceNum : 0,
-    priceSuffix: "/month",
-    description: describePlan(plan.name, plan.description),
+    tier: plan.tier ?? plan.name.toLowerCase(),
+    interval,
+    price: `$${
+      chargeNum === 0
+        ? "0"
+        : Number.isInteger(chargeNum)
+          ? chargeNum.toFixed(0)
+          : chargeNum.toFixed(2)
+    }`,
+    priceValue: Number.isFinite(monthlyNum) ? monthlyNum : 0,
+    chargeValue: Number.isFinite(chargeNum) ? chargeNum : 0,
+    priceSuffix: interval === "year" ? "/year" : "/month",
+    description: describePlan(plan.tier ?? plan.name, plan.description),
     seatLimit,
     seatLimitText: unlimitedOr(seatLimit),
     ticketLimitText: unlimitedOr(plan.ticket_limit),
@@ -79,9 +90,9 @@ export function describePlan(
 ): string {
   return (
     description ||
-    (name === "Free"
+    (name.toLowerCase() === "free"
       ? "For small teams getting started with help desk essentials."
-      : name === "Pro"
+      : name.toLowerCase() === "pro"
         ? "For growing teams that need SLA policies, shared views, and reporting."
         : "Advanced governance, AI automation, and scale for larger teams.")
   );
@@ -94,8 +105,11 @@ export async function getPlans(): Promise<FormattedPlan[]> {
     .from("plans")
     .select("*")
     .eq("is_active", true)
+    // By tier first, then monthly before annual: the cards read cheapest
+    // tier first whichever interval is shown.
+    .order("sort_order", { ascending: true })
     .order("price_month", { ascending: true })
-    .order("sort_order", { ascending: true });
+    .order("billing_interval", { ascending: true });
 
   if (error || !data) {
     return [];

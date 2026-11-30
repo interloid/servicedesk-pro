@@ -9,17 +9,18 @@ import { cn } from "@/lib/utils";
 
 import { PricingComparison } from "./pricing-comparison";
 
-/**
- * Landing page plans with a Monthly / Annual switch. Prices and limits follow
- * the default plans (supabase/schemas/seeds/01_plans_seed.sql); seat limits
- * can be changed in the platform console, so keep this in step if they are.
- *
- * The annual figures are a display calculation (20% off the monthly price).
- * Checkout itself is monthly; see the note in the hand-off before relying on
- * annual pricing in production.
- */
+import type { PublicTierPrices } from "@/features/billing/services/public-prices.service";
 
-const ANNUAL_DISCOUNT = 0.2;
+/**
+ * Landing page plans with a Monthly / Annual switch. Limits follow the default
+ * plans (supabase/schemas/seeds/01_plans_seed.sql); seat limits can be changed
+ * in the platform console, so keep this in step if they are.
+ *
+ * Prices are the live ones (`prices`, from public.plans): the annual figure is
+ * the annual plan's real price, which is what checkout charges. The switch is
+ * only shown when at least one paid tier has an annual price on offer; the
+ * built-in monthly figures stand in when the prices can't be read.
+ */
 
 const PLANS = [
   {
@@ -74,56 +75,84 @@ function money(value: number) {
   return Number.isInteger(value) ? `$${value}` : `$${value.toFixed(2)}`;
 }
 
-export function PricingPlans() {
+export function PricingPlans({
+  prices = null,
+}: {
+  prices?: PublicTierPrices | null;
+}) {
   const [annual, setAnnual] = useState(false);
+
+  const monthlyOf = (plan: (typeof PLANS)[number]) =>
+    prices?.[plan.key]?.monthly ?? plan.monthly;
+  // The live annual price: what checkout and PayPal actually charge. Plan
+  // changes from the console clear the cached list (PLAN_PRICES_TAG).
+  const annualOf = (plan: (typeof PLANS)[number]) =>
+    prices?.[plan.key]?.annual ?? null;
+  const bestSaving = Math.max(
+    0,
+    ...PLANS.map((plan) => {
+      const monthly = monthlyOf(plan);
+      const yearly = annualOf(plan);
+      return monthly > 0 && yearly !== null
+        ? Math.round(((monthly * 12 - yearly) / (monthly * 12)) * 100)
+        : 0;
+    }),
+  );
+  const hasAnnual = PLANS.some((plan) => annualOf(plan) !== null);
 
   return (
     <div className="flex flex-col items-center gap-10">
-      <div
-        role="group"
-        aria-label="Billing period"
-        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white p-1"
-      >
-        {[
-          { value: false, label: "Monthly" },
-          { value: true, label: "Annual" },
-        ].map((option) => (
-          <button
-            key={option.label}
-            type="button"
-            aria-pressed={annual === option.value}
-            onClick={() => setAnnual(option.value)}
-            className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand-accent/30",
-              annual === option.value
-                ? "bg-brand-accent text-brand-accent-foreground shadow-sm"
-                : "text-slate-600 hover:text-foreground",
-            )}
-          >
-            {option.label}
-            {option.value && (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-px text-[10px] font-bold",
-                  annual
-                    ? "bg-white/20 text-brand-accent-foreground"
-                    : "bg-success-soft text-success-strong",
-                )}
-              >
-                Save 20%
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {hasAnnual && (
+        <div
+          role="group"
+          aria-label="Billing period"
+          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white p-1"
+        >
+          {[
+            { value: false, label: "Monthly" },
+            { value: true, label: "Annual" },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              aria-pressed={annual === option.value}
+              onClick={() => setAnnual(option.value)}
+              className={cn(
+                "inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand-accent/30",
+                annual === option.value
+                  ? "bg-brand-accent text-brand-accent-foreground shadow-sm"
+                  : "text-slate-600 hover:text-foreground",
+              )}
+            >
+              {option.label}
+              {option.value && bestSaving > 0 && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-px text-[10px] font-bold",
+                    annual
+                      ? "bg-white/20 text-brand-accent-foreground"
+                      : "bg-success-soft text-success-strong",
+                  )}
+                >
+                  Save up to {bestSaving}%
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid w-full max-w-xl grid-cols-1 items-stretch gap-6 lg:max-w-6xl lg:grid-cols-3">
         {PLANS.map((plan) => {
-          const perMonth = annual
-            ? plan.monthly * (1 - ANNUAL_DISCOUNT)
-            : plan.monthly;
-          const yearly = perMonth * 12;
-          const saving = plan.monthly * 12 - yearly;
+          const monthly = monthlyOf(plan);
+          const yearlyPrice = annualOf(plan);
+          // A tier without an annual price keeps showing its monthly one.
+          const showAnnual = annual && monthly > 0 && yearlyPrice !== null;
+          const yearly = showAnnual ? yearlyPrice : monthly * 12;
+          const perMonth = showAnnual
+            ? Math.round((yearly / 12) * 100) / 100
+            : monthly;
+          const saving = monthly * 12 - yearly;
           const Icon = plan.icon;
 
           return (
@@ -160,18 +189,20 @@ export function PricingPlans() {
                   {money(perMonth)}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  / month{annual && plan.monthly > 0 ? ", billed yearly" : ""}
+                  / month{showAnnual ? ", billed yearly" : ""}
                 </span>
               </div>
               <p className="mt-1 h-5 text-xs text-muted-foreground">
-                {annual && plan.monthly > 0 ? (
+                {showAnnual ? (
                   <>
                     {money(yearly)} per year
-                    <span className="ml-1.5 font-semibold text-success-strong">
-                      You save {money(saving)}
-                    </span>
+                    {saving > 0 && (
+                      <span className="ml-1.5 font-semibold text-success-strong">
+                        You save {money(saving)}
+                      </span>
+                    )}
                   </>
-                ) : plan.monthly > 0 ? (
+                ) : monthly > 0 ? (
                   "Per workspace, cancel any time"
                 ) : (
                   "Free for as long as you like"
@@ -208,17 +239,20 @@ export function PricingPlans() {
 
       <PricingComparison
         plans={PLANS.map((plan) => {
-          const perMonth = annual
-            ? plan.monthly * (1 - ANNUAL_DISCOUNT)
-            : plan.monthly;
+          const monthly = monthlyOf(plan);
+          const yearlyPrice = annualOf(plan);
+          const showAnnual = annual && monthly > 0 && yearlyPrice !== null;
+          const perMonth = showAnnual
+            ? Math.round((yearlyPrice / 12) * 100) / 100
+            : monthly;
           return {
             key: plan.key,
             name: plan.name,
             price: money(perMonth),
             priceNote:
-              plan.monthly === 0
+              monthly === 0
                 ? "free forever"
-                : annual
+                : showAnnual
                   ? "/ mo, billed yearly"
                   : "/ month",
             featured: plan.featured,

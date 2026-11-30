@@ -2,6 +2,10 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
+import {
+  refundableAmount,
+  refundProblem,
+} from "../../../../supabase/functions/_shared/refund-rules";
 import type { PlatformTenantInvoice } from "../types";
 
 /** Long enough to start a download, short enough that a copied link dies. */
@@ -25,7 +29,7 @@ export async function listTenantInvoices(
   const { data, error } = await createSupabaseAdminClient()
     .from("invoices")
     .select(
-      "id, invoice_number, invoice_type, plan_name, amount, amount_paid, currency, status, period_start, period_end, paid_at, created_at, storage_path",
+      "id, invoice_number, invoice_type, plan_name, amount, amount_paid, amount_refunded, currency, status, period_start, period_end, paid_at, created_at, storage_path, paypal_txn_id",
     )
     .eq("tenant_id", tenantId)
     .order("created_at", { ascending: false })
@@ -35,23 +39,51 @@ export async function listTenantInvoices(
     throw new Error(`[platform] invoices query failed: ${error.message}`);
   }
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    number: invoiceNumberOf(row),
-    type: row.invoice_type === "one_time" ? "one_time" : "recurring",
-    plan: row.plan_name ?? "—",
-    // What was paid on a paid invoice; what was billed on any other (an
-    // unpaid or failed one has amount_paid 0).
-    amount: Number(
-      (row.status === "paid" ? row.amount_paid : null) ?? row.amount ?? 0,
-    ),
-    currency: row.currency || "USD",
-    status: row.status,
-    periodStart: row.period_start,
-    periodEnd: row.period_end,
-    date: row.paid_at ?? row.created_at ?? row.period_start,
-    hasPdf: Boolean(objectPathOf(row.storage_path)),
-  }));
+  // Refunds still in flight count against what is left to refund.
+  const { data: pending } = await createSupabaseAdminClient()
+    .from("refunds")
+    .select("invoice_id, amount")
+    .eq("tenant_id", tenantId)
+    .eq("status", "pending");
+  const pendingByInvoice = new Map<string, number>();
+  for (const row of pending ?? []) {
+    pendingByInvoice.set(
+      row.invoice_id,
+      (pendingByInvoice.get(row.invoice_id) ?? 0) + Number(row.amount),
+    );
+  }
+
+  return (data ?? []).map((row) => {
+    const inFlight = pendingByInvoice.get(row.id) ?? 0;
+    const blocked = refundProblem(row, null, { pendingRefunds: inFlight });
+
+    return {
+      id: row.id,
+      number: invoiceNumberOf(row),
+      type: row.invoice_type === "one_time" ? "one_time" : "recurring",
+      plan: row.plan_name ?? "—",
+      // What was paid on a paid invoice; what was billed on any other (an
+      // unpaid or failed one has amount_paid 0).
+      amount: Number(
+        (row.status === "paid" ||
+        row.status === "refunded" ||
+        row.status === "partially_refunded"
+          ? row.amount_paid
+          : null) ??
+          row.amount ??
+          0,
+      ),
+      currency: row.currency || "USD",
+      status: row.status,
+      periodStart: row.period_start,
+      periodEnd: row.period_end,
+      date: row.paid_at ?? row.created_at ?? row.period_start,
+      hasPdf: Boolean(objectPathOf(row.storage_path)),
+      refunded: Number(row.amount_refunded ?? 0),
+      refundable: blocked ? 0 : refundableAmount(row, inFlight),
+      refundBlocked: blocked,
+    };
+  });
 }
 
 /**
@@ -89,4 +121,78 @@ export async function invoiceDownloadUrl(
   }
 
   return signed.signedUrl;
+}
+
+export class PlatformRefundError extends Error {}
+
+/**
+ * Refund one paid invoice through the subscription Edge Function (which holds
+ * the PayPal credentials). `amount` null refunds everything left on it.
+ * `endAccess` also cancels the PayPal subscription now and moves the
+ * workspace to Free.
+ */
+export async function refundTenantInvoice(
+  actor: { id: string },
+  input: {
+    tenantId: string;
+    invoiceId: string;
+    amount: number | null;
+    reason: string;
+    endAccess: boolean;
+  },
+): Promise<{ amount: number; status: string; message: string }> {
+  const admin = createSupabaseAdminClient();
+  const { data: tenant, error } = await admin
+    .from("tenants")
+    .select("slug")
+    .eq("id", input.tenantId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`[platform] tenant lookup failed: ${error.message}`);
+  }
+
+  if (!tenant) {
+    throw new PlatformRefundError("That workspace doesn't exist.");
+  }
+
+  const { data, error: invokeError } = await admin.functions.invoke(
+    "subscription",
+    {
+      body: {
+        action: "platform-refund",
+        tenantSlug: tenant.slug,
+        invoiceId: input.invoiceId,
+        amount: input.amount,
+        reason: input.reason,
+        endAccess: input.endAccess,
+        actorId: actor.id,
+      },
+    },
+  );
+
+  // A 4xx/5xx from the function arrives as invokeError with the JSON body on
+  // its context; the function's own message is what the admin should read.
+  if (invokeError) {
+    let message: string | null = null;
+    const context = (invokeError as { context?: Response }).context;
+    if (context && typeof context.json === "function") {
+      const body = await context.json().catch(() => null);
+      message = typeof body?.message === "string" ? body.message : null;
+    }
+    if (message) throw new PlatformRefundError(message);
+    throw new Error(`[platform] refund failed: ${invokeError.message}`);
+  }
+
+  if (!data?.success) {
+    throw new PlatformRefundError(
+      typeof data?.message === "string" ? data.message : "The refund failed.",
+    );
+  }
+
+  return {
+    amount: Number(data.amount ?? 0),
+    status: String(data.status ?? "completed"),
+    message: String(data.message ?? "Refunded."),
+  };
 }

@@ -50,6 +50,7 @@ import InvoiceModal from "./invoice-model";
 import { UpdatePaymentModal } from "./payment-method";
 import { ModalNotice } from "@/components/shared/modal-notice";
 import { UndoScheduledChangeButton } from "./undo-scheduled-change-button";
+import { SwitchBillingIntervalButton } from "./switch-billing-interval-button";
 import { ResumeUpgradeApprovalButton } from "./resume-upgrade-approval-button";
 import { MODAL_BUTTON, MODAL_BUTTON_PRIMARY } from "./modal-buttons";
 import type { PillTone } from "../types";
@@ -259,10 +260,18 @@ export default function BillingDashboard({
       ? "New plan starts"
       : "Next billing date";
 
+  const isAnnual = data.plan?.interval === "year";
+  const perInterval = isAnnual ? "year" : "month";
+  const intervalSwitch = data.intervalSwitch ?? null;
+
   const planDetails: Array<{ label: string; value: ReactNode }> = [
     {
       label: "Price",
-      value: `$${(data.plan?.rateValue ?? 0).toFixed(2)} / month`,
+      value: `$${(data.plan?.rateValue ?? 0).toFixed(2)} / ${perInterval}`,
+    },
+    {
+      label: "Billing",
+      value: isFreeTier ? "-" : isAnnual ? "Annual" : "Monthly",
     },
     { label: "Seat limit", value: `${totalSeats} seats` },
     { label: "Seats in use", value: `${usedSeats} of ${totalSeats}` },
@@ -370,27 +379,57 @@ export default function BillingDashboard({
               tone="amber"
               icon={CalendarClock}
               title={
-                <>
-                  Your plan will change to{" "}
-                  <span className="text-orange-700">
-                    {scheduledChange.planName}
-                  </span>{" "}
-                  on{" "}
-                  <span className="text-orange-700">{effectiveDateLabel}</span>.
-                </>
+                scheduledChange.isIntervalSwitch ? (
+                  <>
+                    You&apos;ll switch to{" "}
+                    {scheduledChange.interval === "year" ? "annual" : "monthly"}{" "}
+                    billing on{" "}
+                    <span className="text-orange-700">
+                      {effectiveDateLabel}
+                    </span>
+                    .
+                  </>
+                ) : (
+                  <>
+                    Your plan will change to{" "}
+                    <span className="text-orange-700">
+                      {scheduledChange.planName}
+                    </span>{" "}
+                    on{" "}
+                    <span className="text-orange-700">
+                      {effectiveDateLabel}
+                    </span>
+                    .
+                  </>
+                )
               }
               description={
-                <>
-                  Your subscription will switch to {scheduledChange.planName} at{" "}
-                  {scheduledChange.planRate}. You keep{" "}
-                  {data.plan?.name ?? "your current plan"} and all of its
-                  features until then.
-                </>
+                scheduledChange.isIntervalSwitch ? (
+                  <>
+                    On that date ${scheduledChange.chargeValue.toFixed(2)} is
+                    charged for {scheduledChange.planName}
+                    {scheduledChange.interval === "year"
+                      ? ", covering the whole year"
+                      : ""}
+                    . Until then nothing changes and nothing extra is charged.
+                  </>
+                ) : (
+                  <>
+                    Your subscription will switch to {scheduledChange.planName}{" "}
+                    at {scheduledChange.planRate}. You keep{" "}
+                    {data.plan?.name ?? "your current plan"} and all of its
+                    features until then.
+                  </>
+                )
               }
               action={
                 <UndoScheduledChangeButton
                   tenantSlug={tenantSlug}
-                  label="Cancel change"
+                  label={
+                    scheduledChange.isIntervalSwitch
+                      ? `Keep ${isAnnual ? "annual" : "monthly"} billing`
+                      : "Cancel change"
+                  }
                   showIcon={false}
                   className={cn(
                     OUTLINE_BUTTON,
@@ -399,6 +438,36 @@ export default function BillingDashboard({
                 />
               }
               onDismiss={() => dismissBanner("scheduled-change")}
+            />
+          )}
+
+        {intervalSwitch &&
+          intervalSwitch.interval === "year" &&
+          intervalSwitch.yearlySaving > 0 &&
+          !isPastDue &&
+          !isPendingCancellation &&
+          !scheduledChange &&
+          !pendingUpgrade &&
+          !dismissedBanners.includes("annual-offer") && (
+            <NoticeBanner
+              tone="emerald"
+              icon={CalendarClock}
+              title={`Save $${intervalSwitch.yearlySaving.toFixed(0)} a year with annual billing.`}
+              description={`Pay $${intervalSwitch.rateValue.toFixed(2)} once a year instead of monthly. It starts on your next renewal${hasRenewalDate ? ` (${data.renewalDate})` : ""}; nothing is charged today.`}
+              action={
+                <SwitchBillingIntervalButton
+                  tenantSlug={tenantSlug}
+                  target={intervalSwitch}
+                  currentPlanName={currentPlanName}
+                  renewalDate={hasRenewalDate ? data.renewalDate : null}
+                  label="Switch to annual"
+                  className={cn(
+                    OUTLINE_BUTTON,
+                    "h-9 w-full border-emerald-300! bg-white text-xs text-emerald-900 hover:bg-emerald-100 sm:w-auto",
+                  )}
+                />
+              }
+              onDismiss={() => dismissBanner("annual-offer")}
             />
           )}
 
@@ -428,8 +497,14 @@ export default function BillingDashboard({
                 <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums">
                   ${(data.plan?.rateValue ?? 0).toFixed(2)}
                 </span>{" "}
-                / month
+                / {perInterval}
               </p>
+              {isAnnual && (
+                <p className="mt-0.5 text-xs text-slate-500">
+                  ${(data.plan?.monthlyEquivalent ?? 0).toFixed(2)}/mo, billed
+                  yearly
+                </p>
+              )}
             </div>
             {data.plan?.description && (
               <p className="mt-3 text-xs leading-relaxed text-slate-500">
@@ -449,6 +524,17 @@ export default function BillingDashboard({
                 value={hasRenewalDate ? data.renewalDate : "-"}
               />
             </dl>
+            {intervalSwitch && intervalSwitch.interval === "month" && (
+              <SwitchBillingIntervalButton
+                tenantSlug={tenantSlug}
+                target={intervalSwitch}
+                currentPlanName={currentPlanName}
+                renewalDate={hasRenewalDate ? data.renewalDate : null}
+                label="Switch to monthly billing"
+                variant="link"
+                className="mt-2 h-auto self-start p-0 text-xs font-semibold text-brand-700"
+              />
+            )}
           </DashboardCard>
 
           <DashboardCard
@@ -486,8 +572,9 @@ export default function BillingDashboard({
                     <>
                       <p className="pl-4 text-xs text-slate-500">
                         PayPal needs you to approve $
-                        {pendingUpgrade.planRate.toFixed(2)}/mo before the plan
-                        switches over. You stay on{" "}
+                        {pendingUpgrade.planRate.toFixed(2)}/
+                        {pendingUpgrade.interval === "year" ? "yr" : "mo"}{" "}
+                        before the plan switches over. You stay on{" "}
                         {data.plan?.name ?? "your current plan"} until then.
                       </p>
                       <p className="pl-4 text-xs text-emerald-700">
@@ -501,13 +588,16 @@ export default function BillingDashboard({
                   ) : (
                     <>
                       <p className="pl-4 text-xs text-slate-500">
-                        Then ${pendingUpgrade.planRate.toFixed(2)}/mo, starting
-                        with your next billing cycle.
+                        Then ${pendingUpgrade.planRate.toFixed(2)}/
+                        {pendingUpgrade.interval === "year" ? "yr" : "mo"},
+                        starting with your next billing cycle.
                       </p>
                       <p className="pl-4 text-xs text-emerald-700">
-                        The difference only - your{" "}
-                        {data.plan?.name ?? "current"} payment for this period
-                        already counts towards it.
+                        {pendingUpgrade.interval === "year"
+                          ? "The difference for the rest of your year only - "
+                          : "The difference only - "}
+                        your {data.plan?.name ?? "current"} payment for this
+                        period already counts towards it.
                       </p>
                     </>
                   )}
@@ -802,7 +892,8 @@ export default function BillingDashboard({
                                 ? "emerald"
                                 : inv.status === "Failed"
                                   ? "red"
-                                  : inv.status === "Refunded"
+                                  : inv.status === "Refunded" ||
+                                      inv.status === "Partially refunded"
                                     ? "slate"
                                     : "amber"
                             }
@@ -875,7 +966,8 @@ export default function BillingDashboard({
                             ? "emerald"
                             : inv.status === "Failed"
                               ? "red"
-                              : inv.status === "Refunded"
+                              : inv.status === "Refunded" ||
+                                  inv.status === "Partially refunded"
                                 ? "slate"
                                 : "amber"
                         }

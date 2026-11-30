@@ -240,9 +240,9 @@ jobs:
           set -euo pipefail
           PLANS_JSON=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atq -c "
             select coalesce(json_agg(json_build_object(
-                       'name', name, 'code', code, 'price_month', price_month,
+                       'name', name, 'code', code, 'price_amount', price_amount,
                        'paypal_product_id', paypal_product_id)), '[]')
-            from public.plans where name in ('Pro', 'Business')")
+            from public.plans where name in ('Pro', 'Business', 'Pro Annual', 'Business Annual')")
           export PLANS_JSON
           node scripts/ci/bootstrap/paypal-sandbox.mjs plans
 
@@ -251,10 +251,13 @@ jobs:
           PRODUCT_ID: ${{ steps.paypal.outputs.product_id }}
           PRO_PLAN_ID: ${{ steps.paypal.outputs.pro_plan_id }}
           BUSINESS_PLAN_ID: ${{ steps.paypal.outputs.business_plan_id }}
+          PRO_ANNUAL_PLAN_ID: ${{ steps.paypal.outputs.pro_annual_plan_id }}
+          BUSINESS_ANNUAL_PLAN_ID: ${{ steps.paypal.outputs.business_annual_plan_id }}
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q --single-transaction \
             -v product_id="$PRODUCT_ID" -v pro="$PRO_PLAN_ID" -v business="$BUSINESS_PLAN_ID" \
+            -v pro_annual="$PRO_ANNUAL_PLAN_ID" -v business_annual="$BUSINESS_ANNUAL_PLAN_ID" \
             -f scripts/ci/bootstrap/paypal-plans.sql
 
       - name: Register the PayPal sandbox webhook

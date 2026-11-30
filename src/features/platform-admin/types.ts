@@ -113,6 +113,16 @@ export type PlatformTenantInvoice = {
   date: string;
   /** False when no PDF was stored, e.g. an unpaid or failed charge. */
   hasPdf: boolean;
+  /** Refunded so far (completed refunds). */
+  refunded: number;
+  /**
+   * What can still be refunded, or 0 when the invoice can't be refunded from
+   * here (unpaid, already refunded, older than PayPal's 180 days, or a
+   * refund already in progress).
+   */
+  refundable: number;
+  /** Why refundable is 0, for the tooltip; null when it can be refunded. */
+  refundBlocked: string | null;
 };
 
 export type PlatformSubscription = {
@@ -363,9 +373,28 @@ export const UNLIMITED_SEATS = 999_999;
 
 export type PlanFeatureKey = (typeof PLAN_FEATURES)[number]["key"];
 
+/** A tier's yearly price: its own plans row and its own PayPal plan. */
+export type PlatformAnnualPrice = {
+  id: string;
+  /** The PayPal billing plan id; a PAYPAL-PENDING-* placeholder until set. */
+  code: string;
+  /** False while `code` is still a placeholder: it can't be shown yet. */
+  hasPaypalPlan: boolean;
+  /** Charged once a year. */
+  price: number;
+  isActive: boolean;
+  workspaces: number;
+  /** Monthly recurring revenue: price / 12 per workspace. */
+  mrr: number;
+};
+
 export type PlatformPlan = {
   id: string;
   code: string;
+  /** Groups this (monthly) plan with its annual price. */
+  tier: string;
+  /** Null for Free, or a tier that has no annual row. */
+  annual: PlatformAnnualPrice | null;
   name: string;
   description: string;
   price: number;

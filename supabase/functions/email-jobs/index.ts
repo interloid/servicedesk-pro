@@ -352,18 +352,37 @@ async function sendNotification({
 
   const ticketId =
     typeof payload.ticket_id === "string" ? payload.ticket_id : null;
-  const link =
-    FRONTEND_URL && tenant?.slug && ticketId
-      ? `${FRONTEND_URL}/${encodeURIComponent(tenant.slug)}/tickets/${ticketId}`
+  // A non-ticket notice (billing) names a path inside the workspace instead.
+  // Only a plain absolute path is accepted, so the payload can never point
+  // the button at another site.
+  const linkPath =
+    typeof payload.link_path === "string" &&
+    /^\/[A-Za-z0-9/_-]*$/.test(payload.link_path)
+      ? payload.link_path
       : null;
+  const workspaceBase =
+    FRONTEND_URL && tenant?.slug
+      ? `${FRONTEND_URL}/${encodeURIComponent(tenant.slug)}`
+      : null;
+  const link = workspaceBase
+    ? ticketId
+      ? `${workspaceBase}/tickets/${ticketId}`
+      : linkPath
+        ? `${workspaceBase}${linkPath}`
+        : null
+    : null;
+  const linkLabel =
+    !ticketId && typeof payload.link_label === "string" && payload.link_label
+      ? payload.link_label
+      : "View ticket";
 
   const workspace = tenant?.name ?? "ServiceDesk";
 
   await sendEmail({
     to: user.email,
     subject: `[${workspace}] ${title}`,
-    html: notificationEmailHtml({ workspace, title, body, link }),
-    text: [title, body, link ? `View ticket: ${link}` : ""]
+    html: notificationEmailHtml({ workspace, title, body, link, linkLabel }),
+    text: [title, body, link ? `${linkLabel}: ${link}` : ""]
       .filter(Boolean)
       .join("\n\n"),
   });

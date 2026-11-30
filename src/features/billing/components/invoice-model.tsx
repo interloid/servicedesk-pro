@@ -102,6 +102,25 @@ function statusMeta(invoice: Invoice): StatusMeta & { message: ReactNode } {
           </>
         ),
       };
+    case "Partially refunded":
+      return {
+        pill: "bg-slate-100 text-slate-600 ring-slate-500/15",
+        dot: "bg-slate-400",
+        box: "bg-slate-50 ring-1 ring-slate-200 ring-inset dark:bg-muted/40 dark:ring-border",
+        badge: "bg-slate-200 text-slate-700",
+        badgeLabel: "PART REFUNDED",
+        icon: Undo2,
+        iconWrap: "bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-muted",
+        divider: "bg-slate-300",
+        textColor: "text-slate-700",
+        strongColor: "[&_strong]:text-slate-900",
+        message: (
+          <>
+            <strong>{invoice.refunded ?? "Part"}</strong> of this payment was
+            refunded to your <strong>{invoice.paymentMethod}</strong> account.
+          </>
+        ),
+      };
     case "Refunded":
       return {
         pill: "bg-slate-100 text-slate-600 ring-slate-500/15",

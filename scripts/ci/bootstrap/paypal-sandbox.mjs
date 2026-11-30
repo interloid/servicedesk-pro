@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
  * PayPal SANDBOX catalog for a development project: one product, and a Pro and
- * a Business monthly plan under it. Run by bootstrap-development.yml.
+ * a Business monthly plan under it -- plus their yearly plans when public.plans
+ * has the annual rows. Run by bootstrap-development.yml.
  *
  *   node scripts/ci/bootstrap/paypal-sandbox.mjs plans    product + plans
  *   node scripts/ci/bootstrap/paypal-sandbox.mjs webhook  webhook endpoint
  *
  * plans
  *   Input: PLANS_JSON, the paid rows of public.plans
- *   ([{ name, code, price_month, paypal_product_id }]).
+ *   ([{ name, code, price_amount, paypal_product_id }]). price_month is still
+ *   read when price_amount is absent (a database from before annual billing).
  *   - Already provisioned (every run after the first): both plans carry a real
  *     plan id and a product id. They are only READ from PayPal and checked, and
  *     nothing is created.
@@ -17,11 +19,14 @@
  *     reused, so a retry never makes a second set.
  *   - A plan whose price, currency, interval or product differs from what the
  *     database expects is never reused or changed: the step fails.
- *   Output ($GITHUB_OUTPUT): product_id, pro_plan_id, business_plan_id, status.
+ *   Output ($GITHUB_OUTPUT): product_id, pro_plan_id, business_plan_id,
+ *   pro_annual_plan_id, business_annual_plan_id (empty without annual rows),
+ *   status.
  *
  *   Adopting existing plans: set PAYPAL_PRO_PLAN_ID and PAYPAL_BUSINESS_PLAN_ID
- *   to plans that already exist in the sandbox. They are checked the same way
- *   and written to public.plans; nothing is created in PayPal.
+ *   to monthly plans that already exist in the sandbox. They are checked the
+ *   same way and written to public.plans. The yearly plans are then reused or
+ *   created under the adopted plans' product.
  *
  * webhook
  *   Registers https://<ref>.supabase.co/functions/v1/paypal-webhook with the
@@ -47,13 +52,55 @@ export const PRODUCT = {
 
 /** Paid plans in public.plans (by name) and the PayPal plan each maps to. */
 export const PAID_PLANS = [
-  { key: "pro", name: "Pro", paypalName: "ServiceDesk Pro Monthly" },
+  {
+    key: "pro",
+    name: "Pro",
+    paypalName: "ServiceDesk Pro Monthly",
+    interval: "MONTH",
+  },
   {
     key: "business",
     name: "Business",
     paypalName: "ServiceDesk Business Monthly",
+    interval: "MONTH",
   },
 ];
+
+/**
+ * The yearly plans. Optional: provisioned only when public.plans has the row,
+ * and always under the SAME product as the monthly plans -- switching between
+ * monthly and annual revises the agreement, which PayPal only allows within
+ * one product.
+ */
+export const ANNUAL_PLANS = [
+  {
+    key: "pro_annual",
+    name: "Pro Annual",
+    paypalName: "ServiceDesk Pro Annual",
+    interval: "YEAR",
+  },
+  {
+    key: "business_annual",
+    name: "Business Annual",
+    paypalName: "ServiceDesk Business Annual",
+    interval: "YEAR",
+  },
+];
+
+/** The plans to provision for these rows: monthly always, annual if present. */
+export function plansFor(rows) {
+  return [
+    ...PAID_PLANS,
+    ...ANNUAL_PLANS.filter((plan) => rows.some((r) => r.name === plan.name)),
+  ];
+}
+
+/** What the row charges each interval. */
+export function priceOf(row) {
+  return row.price_amount ?? row.price_month;
+}
+
+const INTERVAL_WORD = { MONTH: "monthly", YEAR: "annually" };
 
 /** What supabase/functions/paypal-webhook/handlers.ts handles. */
 export const WEBHOOK_EVENTS = [
@@ -63,7 +110,10 @@ export const WEBHOOK_EVENTS = [
   "BILLING.SUBSCRIPTION.PAYMENT.SUCCEEDED",
   "BILLING.SUBSCRIPTION.SUSPENDED",
   "BILLING.SUBSCRIPTION.UPDATED",
+  "CUSTOMER.DISPUTE.CREATED",
+  "CUSTOMER.DISPUTE.RESOLVED",
   "PAYMENT.CAPTURE.COMPLETED",
+  "PAYMENT.CAPTURE.REFUNDED",
   "PAYMENT.SALE.COMPLETED",
   "PAYMENT.SALE.DENIED",
   "PAYMENT.SALE.REFUNDED",
@@ -97,16 +147,17 @@ export function money(value) {
   return number.toFixed(2);
 }
 
-/** Request body for a new monthly plan. Seat-ready: quantity is supported. */
+/** Request body for a new plan. Seat-ready: quantity is supported. */
 export function planBody(productId, plan, price) {
+  const interval = plan.interval ?? "MONTH";
   return {
     product_id: productId,
     name: plan.paypalName,
-    description: `ServiceDesk ${plan.name}, billed monthly per agent`,
+    description: `ServiceDesk ${plan.name}, billed ${INTERVAL_WORD[interval]} per agent`,
     status: "ACTIVE",
     billing_cycles: [
       {
-        frequency: { interval_unit: "MONTH", interval_count: 1 },
+        frequency: { interval_unit: interval, interval_count: 1 },
         tenure_type: "REGULAR",
         sequence: 1,
         total_cycles: 0,
@@ -129,7 +180,10 @@ export function planBody(productId, plan, price) {
  * `productId` may be null when any product is acceptable (the caller checks
  * that both plans share one).
  */
-export function planProblems(paypalPlan, { price, productId }) {
+export function planProblems(
+  paypalPlan,
+  { price, productId, interval = "MONTH" },
+) {
   const problems = [];
   if (paypalPlan.status !== "ACTIVE") {
     problems.push(`status is ${paypalPlan.status}, not ACTIVE`);
@@ -147,9 +201,12 @@ export function planProblems(paypalPlan, { price, productId }) {
   } else {
     const [cycle] = regular;
     const frequency = cycle.frequency ?? {};
-    if (frequency.interval_unit !== "MONTH" || frequency.interval_count !== 1) {
+    if (
+      frequency.interval_unit !== interval ||
+      frequency.interval_count !== 1
+    ) {
       problems.push(
-        `bills every ${frequency.interval_count} ${frequency.interval_unit}, not monthly`,
+        `bills every ${frequency.interval_count} ${frequency.interval_unit}, not ${INTERVAL_WORD[interval]}`,
       );
     }
     const fixed = cycle.pricing_scheme?.fixed_price ?? {};
@@ -170,9 +227,9 @@ export function planProblems(paypalPlan, { price, productId }) {
   return problems;
 }
 
-/** True when both paid plans already carry a real PayPal plan id and product. */
+/** True when every paid plan already carries a real PayPal plan id and product. */
 export function isProvisioned(rows) {
-  return PAID_PLANS.every((plan) => {
+  return plansFor(rows).every((plan) => {
     const row = rows.find((r) => r.name === plan.name);
     return (
       row &&
@@ -346,8 +403,9 @@ export async function adoptPlans({ client, rows, pinned, log }) {
     }
     productId ??= paypalPlan.product_id;
     const problems = planProblems(paypalPlan, {
-      price: row.price_month,
+      price: priceOf(row),
       productId,
+      interval: plan.interval,
     });
     if (problems.length) {
       throw new Error(
@@ -383,6 +441,107 @@ export function pinnedPlans(env) {
   return { pro, business };
 }
 
+/**
+ * One plan under `productId`: an active plan of the same name is checked and
+ * reused (a retry after a run that stopped part way), otherwise it is created
+ * with an idempotency key. An existing plan with the wrong price, interval or
+ * product is never reused or changed: the run stops.
+ */
+async function ensurePlan({
+  client,
+  plan,
+  row,
+  productId,
+  existing,
+  projectRef,
+  log,
+}) {
+  const price = priceOf(row);
+  const matches = existing.filter(
+    (p) => p.name === plan.paypalName && p.status === "ACTIVE",
+  );
+  if (matches.length > 1) {
+    throw new Error(
+      `The sandbox has ${matches.length} active '${plan.paypalName}' plans under ${productId}. Deactivate the extras in PayPal, then re-run.`,
+    );
+  }
+  if (matches.length === 1) {
+    // The list endpoint omits billing cycles; read the plan in full.
+    const full = await getPlan(client, matches[0].id);
+    const problems = planProblems(full ?? {}, {
+      price,
+      productId,
+      interval: plan.interval,
+    });
+    if (problems.length) {
+      throw new Error(
+        `Existing PayPal plan ${matches[0].id} ('${plan.paypalName}') ${problems.join("; ")}. It is not reused or changed. Deactivate it in PayPal, or fix public.plans, then re-run.`,
+      );
+    }
+    log(`  reuse   ${plan.name} plan ${matches[0].id}`);
+    return { id: matches[0].id, created: false };
+  }
+  const { data } = await client.call("POST", "/v1/billing/plans", {
+    body: planBody(productId, plan, price),
+    requestKey: requestId(projectRef, `plan-${plan.key}`),
+  });
+  if (!data.id) throw new Error(`PayPal returned no id for ${plan.name}.`);
+  log(
+    `  create  ${plan.name} plan ${data.id} (${money(price)} ${CURRENCY}/${plan.interval === "YEAR" ? "year" : "month"} per agent)`,
+  );
+  return { id: data.id, created: true };
+}
+
+/**
+ * Pinned mode adopts the monthly plans only. The yearly plans follow under the
+ * adopted product: checked when the database already names one, otherwise
+ * found by name or created. Without this, pinning the monthly plans would
+ * leave annual billing unprovisioned for good.
+ */
+async function ensureAnnualPlans({ client, rows, productId, projectRef, log }) {
+  const annual = ANNUAL_PLANS.filter((plan) =>
+    rows.some((r) => r.name === plan.name),
+  );
+  const ids = {};
+  let created = false;
+  if (annual.length === 0) return { ids, created };
+
+  const existing = await listPlans(client, productId);
+  for (const plan of annual) {
+    const row = rows.find((r) => r.name === plan.name);
+    if (row.code && !row.code.startsWith(PLACEHOLDER_PREFIX)) {
+      const paypalPlan = await getPlan(client, row.code);
+      const problems = paypalPlan
+        ? planProblems(paypalPlan, {
+            price: priceOf(row),
+            productId,
+            interval: plan.interval,
+          })
+        : ["doesn't exist in this sandbox account"];
+      if (problems.length) {
+        throw new Error(
+          `${plan.name}'s PayPal plan ${row.code} ${problems.join("; ")}. Nothing was changed.`,
+        );
+      }
+      ids[plan.key] = row.code;
+      log(`  ok      ${plan.name} plan ${row.code}`);
+      continue;
+    }
+    const result = await ensurePlan({
+      client,
+      plan,
+      row,
+      productId,
+      existing,
+      projectRef,
+      log,
+    });
+    ids[plan.key] = result.id;
+    created ||= result.created;
+  }
+  return { ids, created };
+}
+
 export async function provisionPlans({
   client,
   rows,
@@ -390,8 +549,23 @@ export async function provisionPlans({
   log,
   pinned,
 }) {
-  // Existing plans named in GitHub: adopt them.
-  if (pinned) return adoptPlans({ client, rows, pinned, log });
+  // Existing monthly plans named in GitHub: adopt them, then make sure the
+  // yearly plans exist under the same product.
+  if (pinned) {
+    const adopted = await adoptPlans({ client, rows, pinned, log });
+    const annual = await ensureAnnualPlans({
+      client,
+      rows,
+      productId: adopted.productId,
+      projectRef,
+      log,
+    });
+    return {
+      ...adopted,
+      ids: { ...adopted.ids, ...annual.ids },
+      status: annual.created ? "created" : adopted.status,
+    };
+  }
 
   // Every run after the first: read and check only.
   if (isProvisioned(rows)) {
@@ -399,11 +573,11 @@ export async function provisionPlans({
       (r) => r.name === PAID_PLANS[0].name,
     ).paypal_product_id;
     const ids = {};
-    for (const plan of PAID_PLANS) {
+    for (const plan of plansFor(rows)) {
       const row = rows.find((r) => r.name === plan.name);
       if (row.paypal_product_id !== productId) {
         throw new Error(
-          "Pro and Business are recorded under different PayPal products. Upgrades between them would fail; fix the rows by hand.",
+          `${plan.name} is recorded under a different PayPal product from ${PAID_PLANS[0].name}. Plan changes between them would fail; fix the rows by hand.`,
         );
       }
       const paypalPlan = await getPlan(client, row.code);
@@ -413,8 +587,9 @@ export async function provisionPlans({
         );
       }
       const problems = planProblems(paypalPlan, {
-        price: row.price_month,
+        price: priceOf(row),
         productId,
+        interval: plan.interval,
       });
       if (problems.length) {
         throw new Error(
@@ -434,43 +609,19 @@ export async function provisionPlans({
   const ids = {};
   let created = product.created;
 
-  for (const plan of PAID_PLANS) {
+  for (const plan of plansFor(rows)) {
     const row = rows.find((r) => r.name === plan.name);
-    const price = row.price_month;
-    const matches = existing.filter(
-      (p) => p.name === plan.paypalName && p.status === "ACTIVE",
-    );
-    if (matches.length > 1) {
-      throw new Error(
-        `The sandbox has ${matches.length} active '${plan.paypalName}' plans under ${product.id}. Deactivate the extras in PayPal, then re-run.`,
-      );
-    }
-    if (matches.length === 1) {
-      // The list endpoint omits billing cycles; read the plan in full.
-      const full = await getPlan(client, matches[0].id);
-      const problems = planProblems(full ?? {}, {
-        price,
-        productId: product.id,
-      });
-      if (problems.length) {
-        throw new Error(
-          `Existing PayPal plan ${matches[0].id} ('${plan.paypalName}') ${problems.join("; ")}. It is not reused or changed. Deactivate it in PayPal, or fix public.plans, then re-run.`,
-        );
-      }
-      ids[plan.key] = matches[0].id;
-      log(`  reuse   ${plan.name} plan ${matches[0].id}`);
-      continue;
-    }
-    const { data } = await client.call("POST", "/v1/billing/plans", {
-      body: planBody(product.id, plan, price),
-      requestKey: requestId(projectRef, `plan-${plan.key}`),
+    const result = await ensurePlan({
+      client,
+      plan,
+      row,
+      productId: product.id,
+      existing,
+      projectRef,
+      log,
     });
-    if (!data.id) throw new Error(`PayPal returned no id for ${plan.name}.`);
-    ids[plan.key] = data.id;
-    created = true;
-    log(
-      `  create  ${plan.name} plan ${data.id} (${money(price)} ${CURRENCY}/month per agent)`,
-    );
+    ids[plan.key] = result.id;
+    created ||= result.created;
   }
 
   return { productId: product.id, ids, status: created ? "created" : "reused" };
@@ -566,6 +717,8 @@ async function main() {
       product_id: result.productId,
       pro_plan_id: result.ids.pro,
       business_plan_id: result.ids.business,
+      pro_annual_plan_id: result.ids.pro_annual ?? "",
+      business_annual_plan_id: result.ids.business_annual ?? "",
       status: result.status,
     });
   } else if (command === "webhook") {

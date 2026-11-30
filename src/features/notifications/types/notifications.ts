@@ -52,6 +52,8 @@ export interface NotificationFeedItem {
   /** `first_response` or `resolution` on SLA notices, otherwise null. */
   slaType: string | null;
   ticketId: string | null;
+  /** A page in the workspace to open instead of a ticket (billing notices). */
+  linkPath: string | null;
   title: string;
   subtitle: string;
   time: string;

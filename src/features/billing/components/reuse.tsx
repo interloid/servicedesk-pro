@@ -205,7 +205,7 @@ export function NoticeBanner({
   action,
   onDismiss,
 }: {
-  tone: "amber" | "red";
+  tone: "amber" | "red" | "emerald";
   icon: IconType;
   title: ReactNode;
   description: ReactNode;
@@ -220,12 +220,19 @@ export function NoticeBanner({
           title: "text-red-950",
           text: "text-red-800",
         }
-      : {
-          box: "border-amber-200! bg-amber-50 dark:border-amber-900/60! dark:bg-amber-950/40",
-          tile: "bg-white text-amber-600 ring-1 ring-amber-200 dark:bg-amber-950 dark:ring-amber-900/60",
-          title: "text-amber-950",
-          text: "text-amber-800",
-        };
+      : tone === "emerald"
+        ? {
+            box: "border-emerald-200! bg-emerald-50 dark:border-emerald-900/60! dark:bg-emerald-950/40",
+            tile: "bg-white text-emerald-600 ring-1 ring-emerald-200 dark:bg-emerald-950 dark:ring-emerald-900/60",
+            title: "text-emerald-950",
+            text: "text-emerald-800",
+          }
+        : {
+            box: "border-amber-200! bg-amber-50 dark:border-amber-900/60! dark:bg-amber-950/40",
+            tile: "bg-white text-amber-600 ring-1 ring-amber-200 dark:bg-amber-950 dark:ring-amber-900/60",
+            title: "text-amber-950",
+            text: "text-amber-800",
+          };
 
   return (
     <div

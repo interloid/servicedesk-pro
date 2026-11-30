@@ -21,6 +21,7 @@ DECLARE
     v_message uuid;
     v_tag uuid;
     v_pm uuid;
+    v_invoice uuid;
 BEGIN
     FOR w IN
         SELECT * FROM (VALUES
@@ -136,8 +137,15 @@ BEGIN
             (v_tenant, v_ticket, v_message, format('%s/%s/log.txt', v_tenant, v_ticket),
              'log.txt', 'log.txt', 'text/plain', 10, authz.id(w.key || '_agent'));
 
-        INSERT INTO public.invoices (tenant_id, subscription_id, amount, status, period_start, period_end)
-        VALUES (v_tenant, authz.id(w.key || '_subscription'), 29, 'paid', current_date - 30, current_date);
+        INSERT INTO public.invoices (tenant_id, subscription_id, amount, amount_paid, status, period_start, period_end, paypal_txn_id)
+        VALUES (v_tenant, authz.id(w.key || '_subscription'), 29, 29, 'paid', current_date - 30, current_date, 'TXN-' || w.key)
+        RETURNING id INTO v_invoice;
+
+        INSERT INTO authz.ids VALUES (w.key || '_invoice', v_invoice);
+
+        -- A partial refund of it (migration 20261130130000).
+        INSERT INTO public.refunds (tenant_id, invoice_id, paypal_refund_id, paypal_txn_id, amount, status, source)
+        VALUES (v_tenant, v_invoice, 'REF-' || w.key, 'TXN-' || w.key, 9, 'completed', 'paypal');
 
         INSERT INTO public.csat_ratings (tenant_id, ticket_id, customer_id, score, resolved_at)
         VALUES (v_tenant, v_ticket, v_customer, 5, now());

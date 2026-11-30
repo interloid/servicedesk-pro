@@ -10,12 +10,15 @@ export function notificationEmailHtml({
   title,
   body,
   link,
+  linkLabel = "View ticket",
 }: {
   workspace: string;
   title: string;
   body: string;
   /** The ticket, when the notification is about one. */
   link: string | null;
+  /** The button text; ticket notifications keep "View ticket". */
+  linkLabel?: string;
 }): string {
   const safeWorkspace = escapeHtml(workspace);
   const safeInitial = escapeHtml(
@@ -50,7 +53,7 @@ export function notificationEmailHtml({
                         border: 1px solid #0f766e;
                       "
                     >
-                      View ticket
+                      ${escapeHtml(linkLabel)}
                     </a>
                   </td>
                 </tr>
