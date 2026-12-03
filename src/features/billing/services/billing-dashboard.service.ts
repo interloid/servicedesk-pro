@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/session-user";
 import {
   canManageTenantBilling,
   getTenantIdBySlug,
@@ -223,12 +223,9 @@ function formatMoney(value: number, currency: string): string {
 export async function fetchTenantBillingData(
   tenantSlug: string,
 ): Promise<BillingDashboardData | null> {
-  const supabase = await createSupabaseServerClient();
   const sanitizedSlug = (tenantSlug || "").trim();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSessionUser();
 
   if (!user) return null;
 

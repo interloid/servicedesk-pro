@@ -1,7 +1,7 @@
 "use client";
 
 import { Children, useEffect, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/hover-prefetch-link";
 import {
   ArrowDown,
   ArrowRight,

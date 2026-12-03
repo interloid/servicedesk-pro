@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/hover-prefetch-link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Inbox } from "lucide-react";
 

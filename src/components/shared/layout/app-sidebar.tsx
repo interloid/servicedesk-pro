@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/shared/hover-prefetch-link";
 import { usePathname, useParams } from "next/navigation";
 import {
   Ticket,

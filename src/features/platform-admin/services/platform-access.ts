@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { serverEnv } from "@/config/server-env";
 import { APP_ROUTES } from "@/lib/routes";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/session-user";
 
 export function isPlatformAdminEmail(
   email: string | null | undefined,
@@ -30,10 +30,7 @@ export async function requirePlatformAdmin(): Promise<{
   email: string;
   name: string;
 }> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSessionUser();
 
   if (!user) {
     redirect(APP_ROUTES.LOGIN);

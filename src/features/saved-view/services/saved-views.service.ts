@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getSessionUser } from "@/lib/session-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getTenantIdBySlug } from "@/features/tenancy/services/tenant-resolver";
 import {
@@ -121,9 +122,7 @@ export async function fetchTenantSavedViews(
 ): Promise<SavedView[]> {
   const supabase = await createSupabaseServerClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSessionUser();
 
   if (!user) return [];
 

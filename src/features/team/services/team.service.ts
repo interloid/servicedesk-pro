@@ -9,6 +9,7 @@ import {
   createAuditedAdminClient,
   createSupabaseAdminClient,
 } from "@/lib/supabase/admin";
+import { getSessionUser } from "@/lib/session-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TENANT_ROUTES, tenantPath } from "@/lib/tenancy";
 
@@ -272,10 +273,7 @@ export const getActorOrNull = cache(
   async function getActorOrNull(): Promise<TeamActor | null> {
     const supabase = await createSupabaseServerClient();
 
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
+    const { user, error } = await getSessionUser();
 
     if (error || !user) {
       return null;
