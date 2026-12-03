@@ -6,6 +6,17 @@ import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { useDebouncedRefresh } from "@/hooks/use-debounced-refresh";
 
 /**
+ * The list is a full server render for every agent who has it open, so a busy
+ * workspace gets one every 30 seconds rather than one per change. An agent's own
+ * actions revalidate the list and don't wait for this.
+ */
+const QUEUE_REFRESH_TIMING = {
+  debounceMs: 2_000,
+  maxWaitMs: 2_000,
+  minGapMs: 30_000,
+};
+
+/**
  * Subscribe to realtime changes on `tickets` and `sla_events` for the current
  * tenant and trigger a Next.js server refresh (debounced) so the tickets list
  * re-fetches its server-rendered rows and recomputes the SLA column text.
@@ -22,7 +33,7 @@ export function useRealtimeTicketsRefresh(
   tenantSlug?: string,
   knownTenantId?: string,
 ) {
-  const { schedule, fire, cancel } = useDebouncedRefresh();
+  const { schedule, fire, cancel } = useDebouncedRefresh(QUEUE_REFRESH_TIMING);
 
   // Remember the tenant id once seen, so a filter that empties the list
   // doesn't drop the subscription.

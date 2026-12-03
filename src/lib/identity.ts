@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
+import { getSessionUser } from "@/lib/session-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/features/tenancy/services/tenant-resolver";
 import { ShellIdentity } from "@/types/shell-identity";
@@ -14,10 +15,7 @@ export const getShellIdentity = cache(async function getShellIdentity(
 ): Promise<ShellIdentity | null> {
   const supabase = await createSupabaseServerClient();
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  const { user, error: userError } = await getSessionUser();
 
   if (userError || !user) {
     return null;

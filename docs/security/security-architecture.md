@@ -182,7 +182,6 @@ Policies mostly trust the JWT role, not current membership. `is_active_membershi
 | Server Actions (16 modules)             | Session cookie                         | Service-level checks                   | Admin-client services were spot-checked only          |
 | `/auth/callback`                        | Auth code                              | Tenant match; rejects other workspaces | Fixed error codes                                     |
 | `/[slug]/portal/auth/callback`          | `token_hash` or code                   | Links the customer membership          | Refused links close the session                       |
-| `/api/workspace-status`                 | None, by design                        | Valid slug only                        | Returns block and maintenance state                   |
 | `/api/sentry-test`                      | None in development                    | Platform admin in production           | Throws on purpose                                     |
 | `subscription`, `update-payment-method` | Bearer user token                      | `tenant_admin` or `billing_admin`      | No CORS headers in function code                      |
 | `paypal-webhook`                        | PayPal signature, `verify_jwt = false` | Signature                              | 413 on oversized body                                 |

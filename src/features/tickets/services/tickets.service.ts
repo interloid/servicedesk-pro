@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { getTenantIdBySlug } from "@/features/tenancy/services/tenant-resolver";
+import { getSessionUser } from "@/lib/session-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   createAuditedAdminClient,
@@ -333,9 +334,7 @@ export async function fetchTenantTickets(
     );
   let viewerId = "00000000-0000-0000-0000-000000000000";
   if (needsViewer) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { user } = await getSessionUser();
     if (user) viewerId = user.id;
   }
 
@@ -831,9 +830,7 @@ export async function getCurrentUserIdentity(tenant: string) {
 
   if (!tenantId) return null;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSessionUser();
 
   if (!user) return null;
 

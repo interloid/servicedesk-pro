@@ -76,7 +76,7 @@ import {
   bulkMarkSolvedAction,
   bulkSetPriorityAction,
 } from "../actions/tickets.actions";
-import Link from "next/link";
+import Link from "@/components/shared/hover-prefetch-link";
 import { TicketsEmptyState } from "./ticket-empty";
 import { useRealtimeTicketsRefresh } from "@/hooks/use-realtime-tickets-refresh";
 import { LiveSla, computeLiveSla } from "../lib/sla";

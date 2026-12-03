@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useDebouncedRefresh } from "@/hooks/use-debounced-refresh";
 import { createSupabaseClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import {
@@ -28,7 +28,7 @@ export function useRealtimeTicket(
   ticketId: string,
   onUpdate: (row: LiveTicketRow) => void,
 ) {
-  const router = useRouter();
+  const { fire, cancel } = useDebouncedRefresh();
   const onUpdateRef = useRef(onUpdate);
   useEffect(() => {
     onUpdateRef.current = onUpdate;
@@ -57,12 +57,13 @@ export function useRealtimeTicket(
     // the fresh server data in.
     const unsubscribe = subscribeWithAuth(supabase, channel, (status) => {
       if (status !== "SUBSCRIBED") return;
-      if (joined) router.refresh();
+      if (joined) fire();
       joined = true;
     });
 
     return () => {
+      cancel();
       unsubscribe();
     };
-  }, [ticketId, router]);
+  }, [ticketId, fire, cancel]);
 }

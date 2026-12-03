@@ -52,6 +52,7 @@ import { statStoredObject } from "@/lib/supabase/storage-object";
 import { mentionsToNames, stripAllMentions } from "@/lib/mentions";
 import { ilikeOrValue } from "@/lib/postgrest";
 import { requestOrigin } from "@/features/auth/services/auth.service";
+import { getSessionUser } from "@/lib/session-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { slaDayMins } from "@/features/sla-policies/duration";
 import {
@@ -418,10 +419,7 @@ export const isPortalAccessDisabled = cache(
       return false;
     }
 
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { user } = await getSessionUser();
 
     if (!user) {
       return false;
@@ -442,9 +440,7 @@ export const getPortalIdentity = cache(async function getPortalIdentity(
 
   const supabase = await createSupabaseServerClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSessionUser();
 
   if (!user) {
     return null;

@@ -9,7 +9,6 @@ import { TokenRoleSync } from "@/components/shared/layout/token-role-sync";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { NotificationsProvider } from "@/features/notifications/components/notifications-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { WorkspaceStatusWatcher } from "@/features/platform-admin/components/workspace-status-watcher";
 import { getShellIdentity } from "@/lib/identity";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { APP_ROUTES } from "@/lib/routes";
@@ -75,7 +74,6 @@ export default async function DashboardLayout({
       <TooltipProvider delayDuration={0}>
         <NotificationsProvider userId={identity.user.id}>
           <RoleRouteGuard role={identity.user.role} />
-          <WorkspaceStatusWatcher slug={tenantSlug} />
           <TokenRoleSync
             stale={identity.user.tokenRoleStale}
             role={identity.user.role}
