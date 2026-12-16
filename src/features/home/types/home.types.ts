@@ -15,6 +15,8 @@ export type HomeOpenStatus = (typeof HOME_OPEN_STATUSES)[number];
 
 export interface HomeQueue {
   byStatus: Record<HomeOpenStatus, number>;
+  /** The same open tickets, split by priority. */
+  byPriority: Record<TicketPriority, number>;
   total: number;
   unassigned: number;
 }
@@ -52,13 +54,48 @@ export interface HomeCsat {
   responses: number;
 }
 
+/** A tag, as a category, with how many open tickets carry it. */
+export interface HomeCategory {
+  id: string;
+  name: string;
+  tickets: number;
+}
+
+/**
+ * Open tickets by category (tag): the four biggest, then tickets whose tags
+ * are all outside those, then tickets with no tag. A ticket with several tags
+ * counts under each.
+ */
+export interface HomeCategories {
+  top: HomeCategory[];
+  other: number;
+  untagged: number;
+}
+
+/**
+ * SLA clocks (first response and resolution) that closed in the last 30 days,
+ * and in the 30 days before: Reports' attainment, on the same rule.
+ */
+export interface HomeSlaCompliance {
+  met: number;
+  total: number;
+  prevMet: number;
+  prevTotal: number;
+}
+
+/** The share of clocks met that the SLA compliance panel measures against. */
+export const SLA_COMPLIANCE_TARGET_PCT = 90;
+
 export interface HomeData {
   /** The database's `now()` for this read: every relative time is from it. */
   generatedAt: string;
   queue: HomeQueue;
   sla: HomeSla;
+  categories: HomeCategories;
   myTickets: { total: number; items: HomeTicket[] };
   /** Null when the plan leaves Reports figures out (Free). */
   firstResponse: HomeFirstResponse | null;
   csat: HomeCsat | null;
+  /** Null when the plan leaves Reports figures out (Free). */
+  slaCompliance: HomeSlaCompliance | null;
 }

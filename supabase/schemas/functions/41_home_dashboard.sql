@@ -25,6 +25,14 @@
 --     and on the wall clock otherwise -- the same clock Reports uses.
 --   * CSAT is the mean score, and the share of 4s and 5s, as Reports'
 --     summariseCsat works it out.
+--   * Categories are tags. Top categories are the four tags on the most
+--     open tickets; a ticket with several tags counts under each. "Other" is
+--     the open tickets whose tags are all outside the top four, and untagged
+--     tickets are counted on their own.
+--   * SLA compliance is Reports' attainment: of the SLA clocks (first
+--     response and resolution) that closed in the last 30 days, the share
+--     completed on time rather than breached; the 30 days before it give the
+--     trend.
 --
 -- SECURITY DEFINER because sla_seconds_between is not executable by
 -- `authenticated`. The tenant and the caller come from the JWT, never from an
@@ -32,8 +40,9 @@
 -- no caller can read another workspace's figures. A failed check raises
 -- rather than returning zeros: an empty dashboard would read as a quiet day.
 --
--- p_include_insights = false skips first response and CSAT, which are Reports
--- figures and not on the Free plan; the page decides from the plan.
+-- p_include_insights = false skips first response, CSAT and SLA compliance,
+-- which are Reports figures and not on the Free plan; the page decides from
+-- the plan.
 
 create or replace function public.home_dashboard(
     p_include_insights boolean default true,
@@ -53,10 +62,13 @@ declare
     v_open public.ticket_status[] :=
         array['new', 'open', 'pending', 'on_hold']::public.ticket_status[];
     v_queue jsonb;
+    v_priority jsonb;
+    v_categories jsonb;
     v_sla jsonb;
     v_mine jsonb;
     v_first_response jsonb := null;
     v_csat jsonb := null;
+    v_sla_compliance jsonb := null;
 begin
     if v_tenant_id is null
        or v_user_id is null
@@ -72,19 +84,81 @@ begin
     p_my_limit := least(greatest(coalesce(p_my_limit, 5), 1), 20);
 
     ----------------------------------------------------------
-    -- Open tickets by status, and how many have no assignee.
+    -- Open tickets by status and by priority, and how many have
+    -- no assignee. One scan for both breakdowns.
     ----------------------------------------------------------
-    select jsonb_build_object(
-        'new', count(*) filter (where t.status = 'new'),
-        'open', count(*) filter (where t.status = 'open'),
-        'pending', count(*) filter (where t.status = 'pending'),
-        'on_hold', count(*) filter (where t.status = 'on_hold'),
-        'unassigned', count(*) filter (where t.assignee_user_id is null)
-    )
-    into v_queue
+    select
+        jsonb_build_object(
+            'new', count(*) filter (where t.status = 'new'),
+            'open', count(*) filter (where t.status = 'open'),
+            'pending', count(*) filter (where t.status = 'pending'),
+            'on_hold', count(*) filter (where t.status = 'on_hold'),
+            'unassigned', count(*) filter (where t.assignee_user_id is null)
+        ),
+        jsonb_build_object(
+            'urgent', count(*) filter (where t.priority = 'urgent'),
+            'high', count(*) filter (where t.priority = 'high'),
+            'normal', count(*) filter (where t.priority = 'normal'),
+            'low', count(*) filter (where t.priority = 'low')
+        )
+    into v_queue, v_priority
     from public.tickets t
     where t.tenant_id = v_tenant_id
       and t.status = any (v_open);
+
+    ----------------------------------------------------------
+    -- Top categories (tags) by open tickets.
+    ----------------------------------------------------------
+    with open_tags as (
+        select tt.ticket_id, g.id as tag_id, g.name, g.color
+        from public.tickets t
+        join public.ticket_tags tt
+            on tt.ticket_id = t.id and tt.tenant_id = v_tenant_id
+        join public.tags g
+            on g.id = tt.tag_id and g.tenant_id = v_tenant_id
+        where t.tenant_id = v_tenant_id
+          and t.status = any (v_open)
+    ),
+    ranked as (
+        select tag_id, name, color, count(distinct ticket_id) as tickets
+        from open_tags
+        group by tag_id, name, color
+        order by tickets desc, name
+        limit 4
+    )
+    select jsonb_build_object(
+        'top', coalesce(
+            (
+                select jsonb_agg(
+                    jsonb_build_object('id', r.tag_id, 'name', r.name, 'color', r.color, 'tickets', r.tickets)
+                    order by r.tickets desc, r.name
+                )
+                from ranked r
+            ),
+            '[]'::jsonb
+        ),
+        'other', (
+            select count(distinct o.ticket_id)
+            from open_tags o
+            where not exists (
+                select 1
+                from open_tags o2
+                join ranked r on r.tag_id = o2.tag_id
+                where o2.ticket_id = o.ticket_id
+            )
+        ),
+        'untagged', (
+            select count(*)
+            from public.tickets t
+            where t.tenant_id = v_tenant_id
+              and t.status = any (v_open)
+              and not exists (
+                  select 1 from public.ticket_tags tt
+                  where tt.ticket_id = t.id and tt.tenant_id = v_tenant_id
+              )
+        )
+    )
+    into v_categories;
 
     ----------------------------------------------------------
     -- Open tickets that breached, or are close to it.
@@ -226,15 +300,38 @@ begin
         from public.csat_ratings c
         where c.tenant_id = v_tenant_id
           and c.created_at >= v_now - interval '30 days';
+
+        ----------------------------------------------------------
+        -- SLA compliance: clocks closed in the last 30 days, and
+        -- in the 30 before that for the trend.
+        ----------------------------------------------------------
+        with closed as (
+            select e.status, coalesce(e.completed_at, e.breached_at) as closed_at
+            from public.sla_events e
+            where e.tenant_id = v_tenant_id
+              and e.status in ('completed', 'breached')
+              and coalesce(e.completed_at, e.breached_at) >= v_now - interval '60 days'
+        )
+        select jsonb_build_object(
+            'met', count(*) filter (where closed_at >= v_now - interval '30 days' and status = 'completed'),
+            'total', count(*) filter (where closed_at >= v_now - interval '30 days'),
+            'prev_met', count(*) filter (where closed_at < v_now - interval '30 days' and status = 'completed'),
+            'prev_total', count(*) filter (where closed_at < v_now - interval '30 days')
+        )
+        into v_sla_compliance
+        from closed;
     end if;
 
     return jsonb_build_object(
         'generated_at', v_now,
         'queue', v_queue,
+        'by_priority', v_priority,
+        'categories', v_categories,
         'sla', v_sla,
         'my_tickets', v_mine,
         'first_response', v_first_response,
-        'csat', v_csat
+        'csat', v_csat,
+        'sla_compliance', v_sla_compliance
     );
 end;
 $$;

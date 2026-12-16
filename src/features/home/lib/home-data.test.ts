@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   describeDeadline,
+  describeSlaCompliance,
   formatResponseMinutes,
   formatWindow,
   parseHomeDashboard,
@@ -29,6 +30,16 @@ const RAW = {
   },
   first_response: { avg_minutes: 42.5, tickets: 12 },
   csat: { average: 4.6, positive_rate: 91.7, responses: 24 },
+  by_priority: { urgent: 1, high: 3, normal: 5, low: 1 },
+  categories: {
+    top: [
+      { id: "g1", name: "Account & Access", color: null, tickets: 5 },
+      { name: "no id" },
+    ],
+    other: 2,
+    untagged: 3,
+  },
+  sla_compliance: { met: 39, total: 50, prev_met: 36, prev_total: 50 },
 };
 
 describe("parseHomeDashboard", () => {
@@ -37,6 +48,7 @@ describe("parseHomeDashboard", () => {
 
     expect(data.queue).toEqual({
       byStatus: { new: 4, open: 3, pending: 2, on_hold: 1 },
+      byPriority: { urgent: 1, high: 3, normal: 5, low: 1 },
       total: 10,
       unassigned: 5,
     });
@@ -60,6 +72,33 @@ describe("parseHomeDashboard", () => {
       positiveRate: 91.7,
       responses: 24,
     });
+    expect(data.categories).toEqual({
+      top: [{ id: "g1", name: "Account & Access", tickets: 5 }],
+      other: 2,
+      untagged: 3,
+    });
+    expect(data.slaCompliance).toEqual({
+      met: 39,
+      total: 50,
+      prevMet: 36,
+      prevTotal: 50,
+    });
+  });
+
+  it("reads a missing priority or category breakdown as empty", () => {
+    const data = parseHomeDashboard({
+      ...RAW,
+      by_priority: undefined,
+      categories: undefined,
+    });
+
+    expect(data.categories).toEqual({ top: [], other: 0, untagged: 0 });
+    expect(data.queue.byPriority).toEqual({
+      urgent: 0,
+      high: 0,
+      normal: 0,
+      low: 0,
+    });
   });
 
   it("keeps a missing average as null, not 0", () => {
@@ -78,15 +117,37 @@ describe("parseHomeDashboard", () => {
       ...RAW,
       first_response: null,
       csat: null,
+      sla_compliance: null,
     });
 
     expect(data.firstResponse).toBeNull();
     expect(data.csat).toBeNull();
+    expect(data.slaCompliance).toBeNull();
   });
 
   it("throws on an unexpected shape rather than showing zeros", () => {
     expect(() => parseHomeDashboard(null)).toThrow();
     expect(() => parseHomeDashboard({ queue: {} })).toThrow();
+  });
+});
+
+describe("describeSlaCompliance", () => {
+  it("gives the rate and its change in points", () => {
+    expect(
+      describeSlaCompliance({ met: 39, total: 50, prevMet: 36, prevTotal: 50 }),
+    ).toEqual({ rate: 78, change: 6 });
+  });
+
+  it("shows no change when the earlier period closed no clocks", () => {
+    expect(
+      describeSlaCompliance({ met: 5, total: 10, prevMet: 0, prevTotal: 0 }),
+    ).toEqual({ rate: 50, change: null });
+  });
+
+  it("has no rate when nothing closed", () => {
+    expect(
+      describeSlaCompliance({ met: 0, total: 0, prevMet: 3, prevTotal: 4 }),
+    ).toEqual({ rate: null, change: null });
   });
 });
 

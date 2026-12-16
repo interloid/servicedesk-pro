@@ -44,6 +44,7 @@ export default async function HomePage({ params }: HomePageProps) {
         tenantSlug={tenantSlug}
         includeInsights={includeInsights}
         canSeePlans={actor.role === "Workspace Admin"}
+        canAddCustomer={actor.role === "Workspace Admin"}
       />
     </main>
   );

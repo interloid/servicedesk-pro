@@ -71,6 +71,7 @@ export default function CustomersTable({
   now,
   canInvite = false,
   portalUrl,
+  openInvite = false,
 }: {
   tenant: string;
   result: CustomerListPage;
@@ -82,6 +83,8 @@ export default function CustomersTable({
   canInvite?: boolean;
   /** The workspace's portal address, for the Share customer portal popup. */
   portalUrl: string;
+  /** Open the Share customer portal popup on arrival (?invite=1). */
+  openInvite?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -233,7 +236,12 @@ export default function CustomersTable({
           title="Customers"
           description="Companies and the people who raise tickets from them."
           action={
-            canInvite ? <InviteCustomerModal portalUrl={portalUrl} /> : null
+            canInvite ? (
+              <InviteCustomerModal
+                portalUrl={portalUrl}
+                defaultOpen={openInvite}
+              />
+            ) : null
           }
         />
 

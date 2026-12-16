@@ -40,14 +40,29 @@ const shareByEmailSchema = inviteCustomerSchema.pick({ email: true });
 
 type ShareByEmailValues = z.infer<typeof shareByEmailSchema>;
 
+/** Removes ?invite=1 from the address without a navigation. */
+function dropInviteParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("invite")) return;
+  url.searchParams.delete("invite");
+  window.history.replaceState(null, "", url);
+}
+
 /**
  * "Share customer portal", for Workspace Admins on the Customers page. Two ways
  * in: copy the portal link and send it however you like, or have us email it.
  * An emailed invite also adds the customer to the list as Invited, with a
  * link that signs them straight in.
  */
-export function InviteCustomerModal({ portalUrl }: { portalUrl: string }) {
-  const [open, setOpen] = useState(false);
+export function InviteCustomerModal({
+  portalUrl,
+  defaultOpen = false,
+}: {
+  portalUrl: string;
+  /** Opened from a link (?invite=1): closing it drops the param, so a reload doesn't reopen it. */
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const [isPending, startTransition] = useTransition();
 
   const {
@@ -65,6 +80,7 @@ export function InviteCustomerModal({ portalUrl }: { portalUrl: string }) {
 
     reset();
     setOpen(false);
+    dropInviteParam();
 
     startTransition(async () => {
       try {
@@ -97,6 +113,7 @@ export function InviteCustomerModal({ portalUrl }: { portalUrl: string }) {
 
         if (!next) {
           reset();
+          dropInviteParam();
         }
       }}
     >

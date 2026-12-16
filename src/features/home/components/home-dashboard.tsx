@@ -41,6 +41,12 @@ import {
   type HomeOpenStatus,
   type HomeTicket,
 } from "../types/home.types";
+import {
+  PriorityBreakdown,
+  SlaCompliancePanel,
+  TopCategories,
+} from "./home-panels";
+import { QuickActions } from "./quick-actions";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -75,6 +81,8 @@ interface HomeDashboardProps {
   includeInsights: boolean;
   /** Only a Workspace Admin can open the plans page. */
   canSeePlans: boolean;
+  /** Only a Workspace Admin can invite customers (Quick actions). */
+  canAddCustomer: boolean;
 }
 
 export function HomeDashboard({
@@ -82,6 +90,7 @@ export function HomeDashboard({
   tenantSlug,
   includeInsights,
   canSeePlans,
+  canAddCustomer,
 }: HomeDashboardProps) {
   const queueHref = tenantPath(tenantSlug, TENANT_ROUTES.TICKETS);
 
@@ -112,10 +121,28 @@ export function HomeDashboard({
           tenantSlug={tenantSlug}
           includeInsights={includeInsights}
           canSeePlans={canSeePlans}
+          canAddCustomer={canAddCustomer}
         />
 
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+          <PriorityBreakdown data={data} tenantSlug={tenantSlug} />
+          <SlaCompliancePanel
+            data={data}
+            tenantSlug={tenantSlug}
+            canSeePlans={canSeePlans}
+          />
+          <QuickActions
+            tenantSlug={tenantSlug}
+            canAddCustomer={canAddCustomer}
+            className="lg:col-span-2 xl:col-span-1"
+          />
+        </div>
+
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-          <StatusBreakdown data={data} className="xl:col-span-2" />
+          <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+            <StatusBreakdown data={data} />
+            <TopCategories data={data} />
+          </div>
           <MyTickets
             data={data}
             tenantSlug={tenantSlug}

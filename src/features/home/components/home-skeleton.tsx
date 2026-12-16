@@ -73,22 +73,64 @@ export function HomeSkeleton() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-          <PanelSkeleton className="xl:col-span-2">
-            <div className="flex flex-col gap-4 p-5">
-              {STATUS_WIDTHS.map((width, i) => (
-                <div key={i} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-5 w-6" />
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100">
-                    <Skeleton className={cn("h-2 rounded-full", width)} />
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+          <PanelSkeleton>
+            <div className="flex items-center gap-6 p-5">
+              <Skeleton className="size-28 shrink-0 rounded-full" />
+              <div className="flex flex-1 flex-col gap-2.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-5 w-full" />
+                ))}
+              </div>
+            </div>
+          </PanelSkeleton>
+          <PanelSkeleton>
+            <div className="flex flex-col gap-3 p-5">
+              <Skeleton className="h-7.5 w-20" />
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-2.5 w-full rounded-full" />
+            </div>
+          </PanelSkeleton>
+          <PanelSkeleton className="lg:col-span-2 xl:col-span-1">
+            <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-24 rounded-xl" />
               ))}
             </div>
           </PanelSkeleton>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+          <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+            <PanelSkeleton>
+              <div className="flex flex-col gap-4 p-5">
+                {STATUS_WIDTHS.map((width, i) => (
+                  <div key={i} className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-5 w-20" />
+                      <Skeleton className="h-5 w-6" />
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100">
+                      <Skeleton className={cn("h-2 rounded-full", width)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </PanelSkeleton>
+            <PanelSkeleton>
+              <div className="flex flex-col gap-2.5 p-5">
+                {STATUS_WIDTHS.map((width, i) => (
+                  <div key={i} className="flex items-center gap-4">
+                    <Skeleton className="h-5 w-32" />
+                    <div className="h-2 flex-1 rounded-full bg-slate-100">
+                      <Skeleton className={cn("h-2 rounded-full", width)} />
+                    </div>
+                    <Skeleton className="h-5 w-5" />
+                  </div>
+                ))}
+              </div>
+            </PanelSkeleton>
+          </div>
 
           <PanelSkeleton className="xl:col-span-3">
             <div className="flex flex-col px-2 pt-3 pb-2">

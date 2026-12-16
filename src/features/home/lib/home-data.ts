@@ -1,13 +1,16 @@
 import {
+  TICKET_PRIORITIES,
   isTicketPriority,
   isTicketStatus,
 } from "@/features/tickets/types/tickets.types";
 import { formatSlaDuration } from "@/features/tickets/lib/sla";
 import {
   HOME_OPEN_STATUSES,
+  type HomeCategory,
   type HomeCsat,
   type HomeData,
   type HomeFirstResponse,
+  type HomeSlaCompliance,
   type HomeTicket,
 } from "../types/home.types";
 
@@ -68,6 +71,33 @@ export function parseHomeDashboard(raw: unknown): HomeData {
     HOME_OPEN_STATUSES.map((status) => [status, count(queue[status])]),
   ) as HomeData["queue"]["byStatus"];
 
+  // Missing on a database without migration 20261216160000: zeros, so the
+  // panel says "no open tickets" rather than the whole page failing.
+  const priority = isObject(raw.by_priority) ? raw.by_priority : {};
+  const byPriority = Object.fromEntries(
+    TICKET_PRIORITIES.map((p) => [p, count(priority[p])]),
+  ) as HomeData["queue"]["byPriority"];
+
+  const categories = isObject(raw.categories) ? raw.categories : {};
+  const topCategories = (Array.isArray(categories.top) ? categories.top : [])
+    .map((row): HomeCategory | null =>
+      isObject(row) &&
+      typeof row.id === "string" &&
+      typeof row.name === "string"
+        ? { id: row.id, name: row.name, tickets: count(row.tickets) }
+        : null,
+    )
+    .filter((c): c is HomeCategory => c !== null);
+
+  const slaCompliance: HomeSlaCompliance | null = isObject(raw.sla_compliance)
+    ? {
+        met: count(raw.sla_compliance.met),
+        total: count(raw.sla_compliance.total),
+        prevMet: count(raw.sla_compliance.prev_met),
+        prevTotal: count(raw.sla_compliance.prev_total),
+      }
+    : null;
+
   const firstResponse: HomeFirstResponse | null = isObject(raw.first_response)
     ? {
         avgMinutes: figure(raw.first_response.avg_minutes),
@@ -90,6 +120,7 @@ export function parseHomeDashboard(raw: unknown): HomeData {
         : new Date().toISOString(),
     queue: {
       byStatus,
+      byPriority,
       total: Object.values(byStatus).reduce((sum, n) => sum + n, 0),
       unassigned: count(queue.unassigned),
     },
@@ -97,6 +128,11 @@ export function parseHomeDashboard(raw: unknown): HomeData {
       breached: count(sla.breached),
       atRisk: count(sla.at_risk),
       atRiskWindowMins: count(sla.at_risk_window_mins),
+    },
+    categories: {
+      top: topCategories,
+      other: count(categories.other),
+      untagged: count(categories.untagged),
     },
     myTickets: {
       total: count(mine.total),
@@ -106,7 +142,26 @@ export function parseHomeDashboard(raw: unknown): HomeData {
     },
     firstResponse,
     csat,
+    slaCompliance,
   };
+}
+
+/** A whole percentage; null when there is nothing to divide by. */
+export function percentOf(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 100) : null;
+}
+
+/**
+ * The compliance rate and its change in percentage points from the 30 days
+ * before. No change is shown when either period closed no clocks.
+ */
+export function describeSlaCompliance(c: HomeSlaCompliance): {
+  rate: number | null;
+  change: number | null;
+} {
+  const rate = percentOf(c.met, c.total);
+  const prev = percentOf(c.prevMet, c.prevTotal);
+  return { rate, change: rate === null || prev === null ? null : rate - prev };
 }
 
 /** "45m", "3.2h", "1.5d": the same rounding as the Reports figures. */
