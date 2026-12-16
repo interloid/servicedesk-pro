@@ -9,7 +9,7 @@ import {
 } from "@/features/portal/services/portal.service";
 
 export const metadata: Metadata = {
-  title: "Help centre",
+  title: "Help center",
 };
 
 /**
@@ -35,7 +35,7 @@ export default async function PortalHelpPage({
     <div className="mx-auto w-full max-w-7xl md:px-6">
       <div className="mx-auto max-w-2xl text-center">
         <p className="text-xs font-semibold tracking-[0.08em] text-brand-ink uppercase">
-          Help centre
+          Help center
         </p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           How can we help?

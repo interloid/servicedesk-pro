@@ -45,7 +45,7 @@ const TABS = [
     title: "A customer portal on your own address",
     body: "Every workspace gets a portal where its customers raise requests, follow replies and rate the help they received. Customers only ever see their own requests.",
     points: [
-      "Your logo and colours on Pro and Business",
+      "Your logo and colors on Pro and Business",
       "Magic-link or password sign-in",
       "Guest requests without an account",
     ],
@@ -319,7 +319,7 @@ function PortalPreview({ host }: { host: string }) {
               </span>
               <span className="truncate">{displayName}</span>
             </span>
-            <span className="shrink-0 text-xs opacity-80">Help centre</span>
+            <span className="shrink-0 text-xs opacity-80">Help center</span>
           </div>
           <div className="space-y-2 p-4">
             <p className="text-xs font-semibold text-slate-500">

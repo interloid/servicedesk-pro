@@ -15,6 +15,10 @@ import {
   getCurrentUserIdentity,
   getTicketMessages,
 } from "@/features/tickets/services/tickets.service";
+import {
+  getAiAssistState,
+  readStoredTriage,
+} from "@/features/chatbot/agent-assist/triage.service";
 import { isUuid } from "@/lib/uuid";
 
 interface TicketDetailPageProps {
@@ -57,6 +61,8 @@ export default async function TicketDetailPage({
     tags,
     tenantTags,
     autoCloseDays,
+    aiAssist,
+    aiTriage,
   ] = await Promise.all([
     getTicketMessages(ticketId, tenantId),
     fetchTicketAttachments(ticketId, tenantId),
@@ -67,6 +73,8 @@ export default async function TicketDetailPage({
     fetchTicketTags(ticketId),
     fetchTenantTags(tenantSlug),
     fetchAutoCloseDays(tenantId),
+    getAiAssistState(tenantId),
+    readStoredTriage(tenantId, ticketId),
   ]);
 
   // Tickets go to agents and managers; tenant admins can still be @mentioned.
@@ -90,6 +98,8 @@ export default async function TicketDetailPage({
       tags={tags}
       tenantTags={tenantTags}
       autoCloseDays={autoCloseDays}
+      aiAssist={aiAssist}
+      aiTriage={aiTriage}
     />
   );
 }

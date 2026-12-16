@@ -1,5 +1,6 @@
+import { NO_DATE, platformDateFormat } from "@/lib/datetime";
 /**
- * Support requests: a Tenant Admin asks the platform team for help
+ * Support requests: a Workspace Admin asks the platform team for help
  * (/[tenantSlug]/support), platform admins answer from the Tenants page
  * (/platform/tenants).
  * Values mirror the check constraints in tables/28_support_requests.sql.
@@ -110,23 +111,10 @@ export function isSupportAccessActive(
 }
 
 /**
- * "12 Nov 2026, 14:05 UTC". UTC and en-GB so the server render and the
- * hydrated page agree, and both sides of a request read the same times.
+ * "Nov 12, 2026, 2:05 PM UTC". In UTC (PLATFORM_DATE_SETTINGS) so both sides
+ * of a request, the workspace and the operator, read the same times.
  */
 export function formatSupportTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-
-  const time = Date.parse(iso);
-
-  if (Number.isNaN(time)) return "—";
-
-  return `${new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "UTC",
-  }).format(time)} UTC`;
+  const at = platformDateFormat.dateTime(iso);
+  return at === NO_DATE ? at : `${at} UTC`;
 }

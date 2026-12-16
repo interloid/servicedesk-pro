@@ -59,7 +59,7 @@ export default async function HelpAndSupportPage({
 }: {
   params: Promise<{ tenantSlug: string }>;
 }) {
-  // Server-side gate: Help & Support is the Tenant Admin's.
+  // Server-side gate: Help & Support is the Workspace Admin's.
   if (!(await getSupportActor())) notFound();
 
   const { tenantSlug } = await params;

@@ -50,7 +50,7 @@ export default async function TenantInPersonViewPage({
           className="flex w-fit items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="size-4" aria-hidden />
-          Tenants
+          Workspaces
         </Link>
         <div
           className={cn(
@@ -68,7 +68,7 @@ export default async function TenantInPersonViewPage({
             access from their request.
           </p>
           <Button asChild variant="outline" className="h-10 rounded-lg">
-            <Link href="/platform/tenants">Back to Tenants</Link>
+            <Link href="/platform/tenants">Back to Workspaces</Link>
           </Button>
         </div>
       </div>

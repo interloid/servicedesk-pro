@@ -1,5 +1,6 @@
 import "server-only";
 
+import { toDateSettings } from "@/lib/datetime";
 import { cache } from "react";
 
 import type { EmailOtpType } from "@supabase/supabase-js";
@@ -126,6 +127,9 @@ type TenantRow = {
   background_color?: string | null;
   show_logo_on_portal?: boolean | null;
   logo_url: string | null;
+  // Optional for the same reason: migration 20261215150000 adds them.
+  locale?: string | null;
+  time_zone?: string | null;
 };
 
 type LinkResult = {
@@ -232,6 +236,7 @@ export const getPortalTenant = cache(async function getPortalTenant(
     // Shown unless the admin switched it off; absent (older database) = shown.
     showLogoOnPortal: row.show_logo_on_portal !== false,
     logoUrl: trustedTenantLogoUrl(row.logo_url?.trim() || null),
+    dateSettings: toDateSettings(row.locale, row.time_zone),
   };
 });
 
@@ -408,7 +413,7 @@ async function portalMembershipStatus(
 
 /**
  * True when the signed-in browser belongs to a customer whose access to this
- * portal a Tenant Admin disabled. The login page uses it to say so, rather
+ * portal a Workspace Admin disabled. The login page uses it to say so, rather
  * than showing a blank sign-in form to someone who is in fact signed in.
  */
 export const isPortalAccessDisabled = cache(
@@ -468,7 +473,7 @@ export const getPortalIdentity = cache(async function getPortalIdentity(
     return null;
   }
 
-  // Checked live on every request: a customer disabled by a Tenant Admin is
+  // Checked live on every request: a customer disabled by a Workspace Admin is
   // out on their next page, not when their token happens to expire.
   if ((await portalMembershipStatus(tenant.id, user.id)) === "disabled") {
     return null;
@@ -718,7 +723,7 @@ async function completeLink(
  *
  * portal_link_user does two jobs: it claims the customer record for this
  * workspace (the guest-request flow depends on that, so the record is created
- * before anyone signs in) and it writes the membership. When a Tenant Admin
+ * before anyone signs in) and it writes the membership. When a Workspace Admin
  * has invited this customer, the second job is already done -- the invite IS
  * the membership row -- so the insert inside the RPC collides with
  * uq_membership and the whole call rolls back, customer record included.

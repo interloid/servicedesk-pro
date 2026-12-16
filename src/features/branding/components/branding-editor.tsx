@@ -432,7 +432,7 @@ export function BrandingEditor({
                   className="size-4 shrink-0 text-slate-400"
                   aria-hidden
                 />
-                Only a Tenant Admin can change branding.
+                Only a Workspace Admin can change branding.
               </p>
             )}
 
@@ -606,11 +606,11 @@ export function BrandingEditor({
 
             <Section
               icon={Palette}
-              title="Colours"
-              description="Pick a brand colour, then fine-tune text and background if you need to."
+              title="Colors"
+              description="Pick a brand color, then fine-tune text and background if you need to."
             >
               <SubHeading
-                title="Brand colour"
+                title="Brand color"
                 description="Used for the portal header, buttons, links and other accents."
               />
               <div className="flex flex-wrap items-center gap-2.5">
@@ -663,7 +663,7 @@ export function BrandingEditor({
                         "--tw-ring-color": palette.base,
                       } as React.CSSProperties
                     }
-                    aria-label={`Custom colour ${palette.base}`}
+                    aria-label={`Custom color ${palette.base}`}
                     role="img"
                   >
                     <Check
@@ -679,7 +679,7 @@ export function BrandingEditor({
                     "relative flex size-10 cursor-pointer items-center justify-center rounded-full border @sm:size-11 border-border bg-card text-foreground transition-colors hover:bg-muted",
                     !canEdit && "pointer-events-none opacity-50",
                   )}
-                  aria-label="Pick a custom colour"
+                  aria-label="Pick a custom color"
                 >
                   <Plus className="size-5" />
                   <input
@@ -702,7 +702,7 @@ export function BrandingEditor({
                   value={draft.primaryColor ?? ""}
                   onChange={(e) => set({ primaryColor: e.target.value })}
                   disabled={!canEdit}
-                  aria-label="Brand colour hex"
+                  aria-label="Brand color hex"
                   aria-invalid={Boolean(errors.color)}
                 />
               </div>
@@ -718,8 +718,8 @@ export function BrandingEditor({
                   }
                 >
                   {onBrandContrast >= MIN_READABLE_CONTRAST
-                    ? "Text colour will be set automatically for better readability."
-                    : `Text on this colour reaches ${onBrandContrast.toFixed(1)}:1 — below ${MIN_READABLE_CONTRAST}:1 it can be hard to read. You can still save it.`}
+                    ? "Text color will be set automatically for better readability."
+                    : `Text on this color reaches ${onBrandContrast.toFixed(1)}:1 — below ${MIN_READABLE_CONTRAST}:1 it can be hard to read. You can still save it.`}
                 </Notice>
               )}
 
@@ -733,7 +733,7 @@ export function BrandingEditor({
               <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
                 <ColorField
                   id="branding-text-color"
-                  label="Text colour"
+                  label="Text color"
                   hint="Body text across the portal."
                   swatch={palette.text}
                   value={draft.textColor ?? ""}
@@ -745,7 +745,7 @@ export function BrandingEditor({
 
                 <ColorField
                   id="branding-background-color"
-                  label="Background colour"
+                  label="Background color"
                   hint="The page behind your cards."
                   swatch={palette.background}
                   value={draft.backgroundColor ?? ""}
@@ -822,7 +822,7 @@ export function BrandingEditor({
         onOpenChange={(open) => !open && setConfirm(null)}
         icon={ImageIcon}
         title="Remove logo"
-        description="Your portal will show your initial in the brand colour instead. The change goes live when you save."
+        description="Your portal will show your initial in the brand color instead. The change goes live when you save."
         confirmLabel="Remove logo"
         onConfirm={() => {
           set({ logoUrl: null });
@@ -1633,7 +1633,7 @@ function RequestsScreen({ palette, headerName, ...mark }: PreviewBrand) {
             className="rounded px-1.5 py-0.5"
             style={{ backgroundColor: tint(12) }}
           >
-            Help centre
+            Help center
           </span>
           <span className="flex size-4.5 items-center justify-center rounded-full bg-slate-900 text-[8px] text-white">
             J

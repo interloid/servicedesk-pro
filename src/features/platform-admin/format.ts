@@ -1,37 +1,24 @@
-// Times are shown in UTC: operators compare them with UTC log timestamps, and a
-// fixed zone means the server and browser render the same text.
+import { platformDateFormat } from "@/lib/datetime";
 
+// Times are shown in UTC (PLATFORM_DATE_SETTINGS): operators compare them with
+// UTC log timestamps, and a fixed zone means the server and browser render the
+// same text.
+
+/** "Dec 15, 2026". */
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-
-  const time = Date.parse(iso);
-
-  return Number.isNaN(time)
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(time);
+  return platformDateFormat.date(iso);
 }
 
+/** "Dec 15, 15:04:05": to the second and on a 24-hour clock, like the logs. */
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-
-  const time = Date.parse(iso);
-
-  return Number.isNaN(time)
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23",
-        timeZone: "UTC",
-      }).format(time);
+  return platformDateFormat.custom(iso, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
 }
 
 export function formatCurrency(value: number): string {

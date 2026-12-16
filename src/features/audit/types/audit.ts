@@ -1,3 +1,4 @@
+import type { DateFormatter } from "@/lib/datetime";
 /**
  * Audit log vocabulary shared by the server service and the page.
  *
@@ -32,7 +33,7 @@ export const AUDIT_MODULE_LABELS: Record<AuditModule, string> = {
   roles: "Roles & permissions",
   customers: "Customer management",
   sla: "SLA management",
-  tenant: "Tenant management",
+  tenant: "Workspace management",
   billing: "Subscription & billing",
   platform: "Platform admin",
   support: "Support requests",
@@ -82,8 +83,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   invite: "Invited",
   role_change: "Role changed",
   assign: "Assigned",
-  login: "Login",
-  logout: "Logout",
+  login: "Sign-in",
+  logout: "Sign-out",
   login_failed: "Failed",
   export: "Exported",
   support_access: "Support access",
@@ -102,7 +103,7 @@ export const AUDIT_FILTER_ACTIONS = AUDIT_ACTIONS.filter(
 /** The Actions filter says "Failed login" where a row badge only has room for "Failed". */
 export const AUDIT_ACTION_FILTER_LABELS: Record<AuditAction, string> = {
   ...AUDIT_ACTION_LABELS,
-  login_failed: "Failed login",
+  login_failed: "Failed sign-in",
 };
 
 export const AUDIT_RESULTS = ["success", "failure"] as const;
@@ -175,7 +176,7 @@ export type AuditActor = {
   name: string;
   email: string;
   avatarUrl: string | null;
-  /** The actor's role in this workspace, e.g. "Tenant Admin". */
+  /** The actor's role in this workspace, e.g. "Workspace Admin". */
   role: string | null;
 };
 
@@ -356,31 +357,17 @@ export function startOfDayIn(day: string, timeZone: string): string {
   return new Date(instant).toISOString();
 }
 
-/** "22 Jul 2026, 14:02" in the workspace time zone. */
-export function formatAuditTimestamp(iso: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(Date.parse(iso));
-  const get = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")}`;
+/** "Jul 22, 2026, 2:02 PM", in the workspace's locale and time zone. */
+export function formatAuditTimestamp(
+  iso: string,
+  dates: DateFormatter,
+): string {
+  return dates.dateTime(iso);
 }
 
-/** "Jul 16, 2026" for the range button. */
-export function formatAuditDay(day: string): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(Date.UTC(y, m - 1, d));
+/** "Jul 16, 2026" for the range button: a calendar day, in the workspace's locale. */
+export function formatAuditDay(day: string, dates: DateFormatter): string {
+  return dates.calendarDate(day);
 }
 
 /* ── Page payload ──────────────────────────────────────────────────────── */

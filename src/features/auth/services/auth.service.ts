@@ -109,7 +109,7 @@ export async function login({
 }
 
 export async function googleLogin({
-  next = TENANT_ROUTES.TICKETS,
+  next = "/",
   tenantSlug,
 }: { next?: string; tenantSlug?: string | null } = {}) {
   const supabase = await createSupabaseServerClient();
@@ -211,7 +211,9 @@ export async function resolvePostAuthUrl(
 
 export function safeNext(
   next: string | null | undefined,
-  fallback = "/tickets",
+  // "/" resolves to the role's landing: home for staff, billing for Billing
+  // Admins.
+  fallback = "/",
 ): string {
   return isSafeInternalPath(next) ? next : fallback;
 }

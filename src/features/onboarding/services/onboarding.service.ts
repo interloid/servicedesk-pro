@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DEFAULT_DATE_SETTINGS } from "@/lib/datetime";
 import slugify from "slugify";
 import {
   createSupabaseAnonClient,
@@ -86,6 +87,7 @@ export async function registerTenant(payload: RegisterInput) {
     organization_name,
     portal_slug,
     timezone_id,
+    locale,
     working_days,
     day_start,
     day_end,
@@ -162,10 +164,26 @@ export async function registerTenant(payload: RegisterInput) {
     }
 
     if (error || !data?.[0]) {
-      throw new Error(error?.message || "Tenant provisioning failed.");
+      throw new Error(error?.message || "Workspace setup failed.");
     }
 
     const provisioned = data[0];
+
+    // provision_tenant sets the zone from the business hours; the date format
+    // comes from the creator's browser. A failure keeps the en-US default,
+    // which Settings > General can change.
+    if (locale && locale !== DEFAULT_DATE_SETTINGS.locale) {
+      const { error: localeError } = await adminSupabase
+        .from("tenants")
+        .update({ locale })
+        .eq("id", provisioned.tenant_id);
+      if (localeError) {
+        console.error(
+          "[Onboarding] setting the workspace locale failed:",
+          localeError.message,
+        );
+      }
+    }
 
     // Same rules as the Team page: an `invited` membership only, and anyone
     // who already belongs to another workspace is refused.

@@ -105,7 +105,7 @@ function ToggleRow({
         {checked && (
           <span className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
             <CircleDot className="size-3.5" aria-hidden />
-            On: tenants are blocked
+            On: workspaces are blocked
           </span>
         )}
       </div>
@@ -168,7 +168,7 @@ export function PlatformSettingsForm({
       setSettings(result.settings);
       toast.success("Platform settings saved", {
         description: result.settings.maintenanceMode
-          ? "Maintenance mode is on: tenants are blocked until you turn it off."
+          ? "Maintenance mode is on: workspaces are blocked until you turn it off."
           : "The changes apply to every workspace right away.",
       });
     });
@@ -313,7 +313,7 @@ export function PlatformSettingsForm({
         <ToggleRow
           id="maintenance-mode"
           label="Maintenance mode"
-          description="Block tenant access and show a maintenance banner."
+          description="Block workspace access and show a maintenance banner."
           checked={settings.maintenanceMode}
           onCheckedChange={(checked) => update({ maintenanceMode: checked })}
         />

@@ -51,6 +51,23 @@ create table if not exists public.tenants
         not null
         default '{}'::jsonb,
 
+    -- How dates and times read across the workspace: the staff app, the
+    -- customer portal and emails (src/lib/datetime.ts). The UI is English, so
+    -- only English locales; they set day/month order and the clock.
+    locale text
+        not null
+        default 'en-US'
+        constraint chk_tenants_locale
+            check (locale in ('en-US', 'en-GB', 'en-IN', 'en-AU', 'en-CA', 'en-IE', 'en-NZ', 'en-SG', 'en-ZA')),
+
+    -- IANA zone the workspace's dates are shown in. Set from the first
+    -- business hours at sign-up; the app offers the codes in public.timezones.
+    time_zone text
+        not null
+        default 'UTC'
+        constraint chk_tenants_time_zone
+            check (time_zone ~ '^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$'),
+
     -- Days a ticket may sit in Resolved before sla_tick() closes it; 0 is off.
     auto_close_after_days integer
         not null
@@ -151,7 +168,11 @@ alter table public.tenants
             'portal',
             'platform',
             'maintenance',
-            'blocked'
+            'blocked',
+            'home',
+            'case-study',
+            'privacy',
+            'terms'
         ])
     ) not valid;
 

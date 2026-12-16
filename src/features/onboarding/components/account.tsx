@@ -83,8 +83,7 @@ export function StepAccount({ data, onChange, onNext }: AccountStepProps) {
       if (exists) {
         form.setError("workEmail", {
           type: "manual",
-          message:
-            "This email is already associated with an existing tenant organization.",
+          message: "This email already belongs to a workspace.",
         });
         return;
       }
@@ -142,7 +141,7 @@ export function StepAccount({ data, onChange, onNext }: AccountStepProps) {
                   />
                 </FormControl>
                 <FormDescription className="text-xs text-slate-500">
-                  Use your address - it becomes the admin login.
+                  Use your address - it becomes your admin sign-in.
                 </FormDescription>
                 <FormMessage />
               </FormItem>

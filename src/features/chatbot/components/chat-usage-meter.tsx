@@ -1,23 +1,26 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import type { ChatUsage } from "@/features/chatbot/chatbot";
+import type { DateFormatter } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 export function remainingOf(usage: ChatUsage | null): number | null {
   return usage ? Math.max(0, usage.limit - usage.used) : null;
 }
 
-export function resetTime(usage: ChatUsage | null): string | null {
+/** "11:00 PM" today, else "Tue 11:00 PM", in the workspace's zone. */
+export function resetTime(
+  usage: ChatUsage | null,
+  dates: DateFormatter,
+): string | null {
   if (!usage?.resetsAt) return null;
 
-  const at = new Date(usage.resetsAt);
-  const sameDay = at.toDateString() === new Date().toDateString();
+  const sameDay = dates.daysAgo(usage.resetsAt) === 0;
 
-  return at.toLocaleString(undefined, {
-    ...(sameDay ? {} : { weekday: "short" }),
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return sameDay
+    ? dates.time(usage.resetsAt)
+    : `${dates.weekday(usage.resetsAt)} ${dates.time(usage.resetsAt)}`;
 }
 
 /**
@@ -26,6 +29,7 @@ export function resetTime(usage: ChatUsage | null): string | null {
  * The full sentence is in the tooltip and for screen readers.
  */
 export function ChatUsageMeter({ usage }: { usage: ChatUsage | null }) {
+  const dates = useDateFormat();
   const remaining = remainingOf(usage);
 
   if (!usage || remaining === null) {
@@ -34,7 +38,7 @@ export function ChatUsageMeter({ usage }: { usage: ChatUsage | null }) {
   }
 
   const share = usage.limit > 0 ? remaining / usage.limit : 0;
-  const resets = resetTime(usage);
+  const resets = resetTime(usage, dates);
   const low = remaining > 0 && share <= 0.2;
   const full = `${remaining} of ${usage.limit} messages left today`;
 

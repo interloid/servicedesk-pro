@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  getWorkspaceDateFormat,
+  getWorkspaceDateSettings,
+} from "@/lib/datetime.server";
 import { cache } from "react";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -65,7 +69,7 @@ function planHasAuditLogs(featuresJson: unknown): boolean {
 /**
  * Who may open the page, checked on the server before anything is read.
  *
- * Tenant Admins and Managers, the same roles the select policy allows. The
+ * Workspace Admins and Managers, the same roles the select policy allows. The
  * plan check here only decides which screen to draw: the policy enforces it
  * as well, so a Free workspace reading the table directly still gets nothing.
  */
@@ -73,16 +77,19 @@ export const getAuditAccess = cache(
   async function getAuditAccess(): Promise<AuditAccess> {
     const actor = await getActorOrNull();
 
-    if (!actor || (actor.role !== "Tenant Admin" && actor.role !== "Manager")) {
+    if (
+      !actor ||
+      (actor.role !== "Workspace Admin" && actor.role !== "Manager")
+    ) {
       return { status: "forbidden" };
     }
 
     const plan = await getTenantPlanRecord(actor.tenantId);
 
     if (!plan || !planHasAuditLogs(plan.featuresJson)) {
-      // The plans page is for Tenant Admins (and Billing Admins, who cannot
+      // The plans page is for Workspace Admins (and Billing Admins, who cannot
       // see this page), so a Manager is told who to ask instead.
-      return { status: "locked", canUpgrade: actor.role === "Tenant Admin" };
+      return { status: "locked", canUpgrade: actor.role === "Workspace Admin" };
     }
 
     return { status: "ok", tenantId: actor.tenantId, userId: actor.userId };
@@ -104,37 +111,13 @@ async function requireAccess() {
 }
 
 /**
- * The workspace's time zone: that of its first business-hours calendar, the
- * one the SLA clock also runs on. Dates on the page and the range picker's
- * days are read in it, so "today" means the same thing to everybody.
+ * The workspace's time zone (Settings > General). Dates on the page and the
+ * range picker's days are read in it, so "today" means the same thing to
+ * everybody.
  */
-export const getAuditTimeZone = cache(async function getAuditTimeZone(
-  tenantId: string,
-): Promise<string> {
-  const { data } = await createSupabaseAdminClient()
-    .from("business_hours")
-    .select(
-      "created_at, timezone:timezones!business_hours_timezone_id_fkey(code)",
-    )
-    .eq("tenant_id", tenantId)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  const zone = data?.timezone as { code?: string } | { code?: string }[] | null;
-  const code = Array.isArray(zone) ? zone[0]?.code : zone?.code;
-
-  if (code) {
-    try {
-      new Intl.DateTimeFormat("en-US", { timeZone: code });
-      return code;
-    } catch {
-      // An unknown zone name falls through to UTC.
-    }
-  }
-
-  return "UTC";
-});
+export async function getAuditTimeZone(tenantId: string): Promise<string> {
+  return (await getWorkspaceDateSettings(tenantId)).timeZone;
+}
 
 /* ── Reading ────────────────────────────────────────────────────────────── */
 
@@ -156,7 +139,7 @@ const ROW_SELECT =
   "id, created_at, action, module, result, entity, entity_id, actor_id, meta_json, ip, user_agent";
 
 const ROLE_LABELS: Record<string, string> = {
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
   billing_admin: "Billing Admin",
@@ -475,9 +458,9 @@ function fallbackSummary(
   meta: Record<string, unknown>,
   actors: Map<string, AuditActor>,
 ): string {
-  if (action === "login") return "User logged in";
-  if (action === "logout") return "User logged out";
-  if (action === "login_failed") return "Failed login attempt";
+  if (action === "login") return "User signed in";
+  if (action === "logout") return "User signed out";
+  if (action === "login_failed") return "Failed sign-in attempt";
 
   if (row.entity === "tenant_ownership") {
     const to =
@@ -690,6 +673,7 @@ export async function exportAuditLog(
 ): Promise<AuditExportResult> {
   const { tenantId, userId } = await requireAccess();
   const timeZone = await getAuditTimeZone(tenantId);
+  const dates = await getWorkspaceDateFormat(tenantId);
   const supabase = await createSupabaseServerClient();
   const members = await listMembers(tenantId);
   const range = rangeOf(filters, timeZone);
@@ -736,7 +720,7 @@ export async function exportAuditLog(
     header.map(csvField).join(","),
     ...events.map((event) =>
       [
-        formatAuditTimestamp(event.createdAt, timeZone),
+        formatAuditTimestamp(event.createdAt, dates),
         event.actor?.name ?? "System",
         event.actor?.email ?? "",
         event.actor?.role ?? "",

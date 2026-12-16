@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { CheckCircle2, LoaderCircle, ShieldCheck } from "lucide-react";
@@ -23,6 +24,7 @@ import {
 const HANDOFF_SECONDS = 4;
 
 function PaymentSuccessContent() {
+  const dates = useDateFormat();
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
@@ -62,11 +64,7 @@ function PaymentSuccessContent() {
 
   const effectiveDate =
     scheduledFor && !Number.isNaN(new Date(scheduledFor).getTime())
-      ? new Date(scheduledFor).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })
+      ? dates.date(scheduledFor)
       : null;
 
   useEffect(() => {

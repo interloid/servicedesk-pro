@@ -36,7 +36,8 @@ const HEADS = [
   { id: "priority", width: "w-28", bar: "w-16" },
   { id: "assignee", width: "w-44", bar: "w-16" },
   { id: "status", width: "w-28", bar: "w-12" },
-  { id: "sla", width: "w-36", bar: "w-8", right: true },
+  { id: "updated", width: "w-28", bar: "w-14" },
+  { id: "sla", width: "w-36", bar: "w-12", right: true },
 ];
 
 /** An empty 40px field: the real search box and filter selects. */
@@ -161,6 +162,9 @@ export function TicketsTableSkeleton() {
                       </TableCell>
                       <TableCell className="px-4 py-3">
                         <Skeleton className="my-1 h-6 w-16 rounded-md" />
+                      </TableCell>
+                      <TableCell className="px-4 py-3">
+                        <Skeleton className="my-1 h-4 w-16" />
                       </TableCell>
                       <TableCell className="px-4 py-3">
                         <Skeleton className="my-1 ml-auto h-6 w-24 rounded-md" />

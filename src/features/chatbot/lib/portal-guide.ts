@@ -33,7 +33,7 @@ const GUIDE: Record<GuideTopic, string> = {
 - See all their requests on the Requests page: search them, filter by status (${Object.values(PORTAL_STATE_LABEL).join(", ")}) and sort them.
 - Open a request to read the conversation with the support team, reply, and add files.
 - Reopen a resolved request if the problem comes back, and rate how a resolved request was handled.
-- Browse the Help centre topics.
+- Browse the Help center topics.
 - Manage their profile (name, company, photo) and password from the menu in the top-right corner.
 - Use this assistant to check requests or draft a new one.
 Email updates arrive when a request is raised, when the team replies, and when it is resolved.`,

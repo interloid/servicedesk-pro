@@ -41,7 +41,7 @@ const shareByEmailSchema = inviteCustomerSchema.pick({ email: true });
 type ShareByEmailValues = z.infer<typeof shareByEmailSchema>;
 
 /**
- * "Share customer portal", for Tenant Admins on the Customers page. Two ways
+ * "Share customer portal", for Workspace Admins on the Customers page. Two ways
  * in: copy the portal link and send it however you like, or have us email it.
  * An emailed invite also adds the customer to the list as Invited, with a
  * link that signs them straight in.

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { BrandTheme } from "@/components/shared/layout/brand-theme";
 import { PortalChatWidget } from "@/features/chatbot/components/portal-chat-widget";
 import { PORTAL_ROUTES, portalPath } from "@/features/portal/portal";
+import { APP_ROUTES } from "@/lib/routes";
 import type {
   PortalCustomer,
   PortalSupportHours,
@@ -172,7 +173,8 @@ function PortalHeader({
  * phone disclosure; of everything in those, the only two things not already
  * reachable elsewhere were the tenant's name and its support hours -- the guest
  * menu carries both footer links and the header carries Help centre from sm up.
- * So the name and the hours are what stayed.
+ * So the name and the hours are what stayed, plus links to the privacy
+ * notice and terms, which disclose the AI provider behind the assistant.
  *
  * The band is still the fixed dark one rather than the brand colour: the header
  * already carries the brand, and a second brand bar would fight whatever the
@@ -197,6 +199,24 @@ function PortalFooter({
     ...details.map((detail, index) => (
       <span key={`detail-${index}`}>{detail}</span>
     )),
+    // The platform's notices, not the workspace's: they say which services
+    // (hosting, error reporting, the AI provider) handle what customers send.
+    // slate-400 on slate-900, like the rest of the line; the color is set on
+    // the anchor because globals.css gives every <a> the brand colour.
+    <Link
+      key="privacy"
+      href={APP_ROUTES.PRIVACY}
+      className="text-slate-400 underline-offset-2 hover:text-white hover:underline"
+    >
+      Privacy
+    </Link>,
+    <Link
+      key="terms"
+      href={APP_ROUTES.TERMS}
+      className="text-slate-400 underline-offset-2 hover:text-white hover:underline"
+    >
+      Terms
+    </Link>,
   ];
 
   return (

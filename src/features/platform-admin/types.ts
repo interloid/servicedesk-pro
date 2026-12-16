@@ -366,6 +366,14 @@ export const PLAN_FEATURES = [
     enforced: false,
     group: "advanced",
   },
+  {
+    // Summarize, suggest reply and triage on the ticket page. The daily cap
+    // per workspace is features_json.ai_assist_daily_limit.
+    key: "ai_assist",
+    label: "AI assist for agents",
+    enforced: true,
+    group: "advanced",
+  },
 ] as const;
 
 // plans.seat_limit has no null: this value is what the app reads as "Unlimited".

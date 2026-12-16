@@ -60,8 +60,8 @@ interface InviteMemberModalProps {
    */
   seats: TeamSeats;
   /**
-   * Hides the roles this person may not hand out. Only a Tenant Admin can
-   * invite a Tenant Admin or Billing Admin; the server enforces the same rule.
+   * Hides the roles this person may not hand out. Only a Workspace Admin can
+   * invite a Workspace Admin or Billing Admin; the server enforces the same rule.
    */
   callerRole: TeamRole | null;
   /** The platform's active staff roles (public.roles). */

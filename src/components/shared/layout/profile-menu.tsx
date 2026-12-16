@@ -19,7 +19,7 @@ import { ShellIdentity } from "@/types/shell-identity";
 
 const ROLE_DISPLAY_NAMES: Record<string, string> = {
   platform_admin: "Platform Admin",
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
   billing_admin: "Billing Admin",

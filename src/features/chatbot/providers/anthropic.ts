@@ -6,7 +6,10 @@ import {
   parseRetryAfter,
   REFUSAL_REPLY,
   STEP_LIMIT_REPLY,
+  tokenCount,
   type ChatProvider,
+  type ProviderCompleteInput,
+  type ProviderCompleteResult,
   type ProviderRunInput,
   type ProviderRunResult,
 } from "@/features/chatbot/providers/types";
@@ -154,6 +157,55 @@ export function createAnthropicProvider(
       }
 
       return { text: STEP_LIMIT_REPLY, outcome: "step_limit", steps: maxSteps };
+    },
+
+    async complete({
+      system,
+      prompt,
+      maxTokens,
+    }: ProviderCompleteInput): Promise<ProviderCompleteResult> {
+      let response: Anthropic.Beta.BetaMessage;
+
+      try {
+        response = await client.beta.messages.create({
+          model,
+          max_tokens: maxTokens,
+          output_config: { effort: "low" },
+          system: [{ type: "text", text: system }],
+          messages: [{ role: "user", content: prompt }],
+          ...(SERVER_FALLBACK_MODELS.has(model)
+            ? {
+                betas: ["server-side-fallback-2026-07-01"],
+                fallbacks: "default" as const,
+              }
+            : {}),
+        });
+      } catch (error) {
+        throw toProviderError(error);
+      }
+
+      const usage = response.usage;
+      const text = response.content
+        .filter(
+          (block): block is Anthropic.Beta.BetaTextBlock =>
+            block.type === "text",
+        )
+        .map((block) => block.text)
+        .join("\n")
+        .trim();
+
+      return {
+        text: response.stop_reason === "refusal" ? "" : text,
+        refused: response.stop_reason === "refusal",
+        usage: {
+          // Cached input is still input this workspace sent.
+          inputTokens:
+            tokenCount(usage?.input_tokens) +
+            tokenCount(usage?.cache_creation_input_tokens) +
+            tokenCount(usage?.cache_read_input_tokens),
+          outputTokens: tokenCount(usage?.output_tokens),
+        },
+      };
     },
   };
 }

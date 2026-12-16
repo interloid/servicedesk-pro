@@ -214,7 +214,7 @@ function MobileNavItems({
     <>
       <DropdownMenuItem asChild className={itemClass}>
         <Link href={portalPath(tenantSlug, PORTAL_ROUTES.HELP)}>
-          <span>Help centre</span>
+          <span>Help center</span>
         </Link>
       </DropdownMenuItem>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -85,6 +86,7 @@ export function PortalNewRequestForm({
 }) {
   const router = useRouter();
   const mounted = useMounted();
+  const dates = useDateFormat();
 
   const [banner, setBanner] = useState<string | undefined>();
   const [files, setFiles] = useState<File[]>([]);
@@ -190,9 +192,12 @@ export function PortalNewRequestForm({
         // Outside business hours the promise would read as broken, so they're
         // told when the team is back instead.
         if (result.data.closed) {
-          portalToastSuccess(supportClosedCreatedMessage(result.data.closed), {
-            duration: 10_000,
-          });
+          portalToastSuccess(
+            supportClosedCreatedMessage(result.data.closed, dates),
+            {
+              duration: 10_000,
+            },
+          );
         } else {
           portalToastSuccess(
             `Ticket created. Expect a reply within ${firstResponseTarget}.`,
@@ -256,10 +261,10 @@ export function PortalNewRequestForm({
           >
             <MoonStar className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p className="text-sm leading-5">
-              {/* The opening is in the visitor's time zone, which the server
-                  can't know: the full sentence waits for the browser. */}
+              {/* "today"/"tomorrow" depend on when the page is read: the
+                  full sentence waits for the browser. */}
               {mounted
-                ? supportClosedFormMessage(supportClosed)
+                ? supportClosedFormMessage(supportClosed, dates)
                 : "Support is currently closed. You can still create a ticket."}
             </p>
           </div>

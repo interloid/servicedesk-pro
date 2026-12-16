@@ -103,7 +103,7 @@ export function ChatWelcome({
             <Link href={portalPath(slug, PORTAL_ROUTES.HELP)} className={ROW}>
               <RowContent
                 icon={BookOpen}
-                label="Browse the help centre"
+                label="Browse the help center"
                 hint="Guides and common answers"
               />
             </Link>

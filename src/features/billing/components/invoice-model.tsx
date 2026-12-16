@@ -233,7 +233,7 @@ function InvoicePaper({
         </p>
       )}
       <p className="break-all text-[10px] text-slate-600">
-        Tenant ID: {account.tenantId}
+        Workspace ID: {account.tenantId}
       </p>
 
       <p className="mt-4 text-[9px] font-bold uppercase tracking-wider text-slate-900">

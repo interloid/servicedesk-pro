@@ -55,9 +55,12 @@ import {
 import { PORTAL_REPLY_MAX } from "@/features/portal/schemas/portal.schema";
 import { prepareAndUpload } from "@/features/portal/upload";
 import { useMounted } from "@/hooks/use-mounted";
+import { useDateFormat } from "@/components/shared/date-format-provider";
+import type { DateFormatter } from "@/lib/datetime";
+import { openedLabel, relativeLabel } from "@/features/portal/dates";
 import { useRealtimePortalRequest } from "@/hooks/use-realtime-portal-request";
 import { isComposerSendKey, pastedFiles } from "@/lib/composer-keys";
-import { capitalizeFirst, formatChatDay, formatChatTime } from "@/lib/format";
+import { capitalizeFirst } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -99,6 +102,7 @@ export function PortalRequestDetailView({
   // server can't know: they render once mounted, and the thread re-pins to
   // the bottom when they appear.
   const mounted = useMounted();
+  const fmt = useDateFormat();
 
   // Opens on the newest message and follows the thread when a reply lands, as
   // a chat does. Keyed on the last message rather than on every render, so a
@@ -245,7 +249,7 @@ export function PortalRequestDetailView({
   // "today, 14:05" and "5 min ago" are in the viewer's time zone and clock,
   // which the server can't know: shown once mounted, as the thread's times.
   const { created, updated } = mounted
-    ? describeHeader(request)
+    ? describeHeader(request, fmt)
     : { created: "\u00a0", updated: "\u00a0" };
 
   return (
@@ -323,10 +327,10 @@ export function PortalRequestDetailView({
           ) : (
             <div className="flex flex-col">
               {request.messages.map((message, index) => {
-                const day = mounted ? formatChatDay(message.createdAt) : "";
+                const day = mounted ? fmt.chatDay(message.createdAt) : "";
                 const prev = request.messages[index - 1];
                 const newDay =
-                  mounted && (!prev || formatChatDay(prev.createdAt) !== day);
+                  mounted && (!prev || fmt.chatDay(prev.createdAt) !== day);
                 return (
                   <Fragment key={message.id}>
                     {newDay ? (
@@ -522,6 +526,7 @@ function Message({
   mounted: boolean;
 }) {
   const fromTeam = message.authorType !== "customer";
+  const fmt = useDateFormat();
 
   // The customer's own messages: right, no avatar, no name -- just the time.
   // The team's: left, with avatar, name and time on one line above.
@@ -548,8 +553,8 @@ function Message({
             Support team
           </span>
         ) : null}
-        {/* Viewer-local time, so only once mounted; a space keeps the line. */}
-        <span>{mounted ? formatChatTime(message.createdAt) : "\u00a0"}</span>
+        {/* Once mounted, like the day dividers; a space keeps the line. */}
+        <span>{mounted ? fmt.time(message.createdAt) : "\u00a0"}</span>
       </p>
 
       <div
@@ -663,62 +668,24 @@ function AttachmentList({ attachments }: { attachments: PortalAttachment[] }) {
   );
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-const TIME_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function isToday(value: Date): boolean {
-  const now = new Date();
-
-  return (
-    value.getFullYear() === now.getFullYear() &&
-    value.getMonth() === now.getMonth() &&
-    value.getDate() === now.getDate()
-  );
-}
-
-function relative(value: Date): string {
-  const minutes = Math.round((Date.now() - value.getTime()) / 60_000);
-
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
-
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days} ${days === 1 ? "day" : "days"} ago`;
-
-  return DATE_FORMAT.format(value);
-}
-
-function describeHeader(request: PortalRequestDetail): {
+function describeHeader(
+  request: PortalRequestDetail,
+  fmt: DateFormatter,
+): {
   created: string;
   updated: string;
 } {
-  const opened = new Date(request.createdAt);
-  const created = `Created ${
-    isToday(opened)
-      ? `today, ${TIME_FORMAT.format(opened)}`
-      : DATE_FORMAT.format(opened)
-  }`;
+  const created = `Created ${openedLabel(request.createdAt, fmt)}`;
 
   if (request.state === "resolved" && request.resolvedAt) {
     return {
       created,
-      updated: `Resolved ${relative(new Date(request.resolvedAt))}`,
+      updated: `Resolved ${relativeLabel(request.resolvedAt, fmt)}`,
     };
   }
 
   return {
     created,
-    updated: `Last updated ${relative(new Date(request.updatedAt))}`,
+    updated: `Last updated ${relativeLabel(request.updatedAt, fmt)}`,
   };
 }

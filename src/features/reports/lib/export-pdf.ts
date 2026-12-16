@@ -1,4 +1,5 @@
 import { toPng } from "html-to-image";
+import type { DateFormatter } from "@/lib/datetime";
 import { jsPDF } from "jspdf";
 
 import { REPORT_RANGES, type ReportsData } from "../types/types";
@@ -108,21 +109,23 @@ function periodLabel(data: ReportsData): string {
   return first && last ? `${label} (${first} – ${last})` : label;
 }
 
-function fileName(data: ReportsData, at: Date): string {
+function fileName(data: ReportsData, at: Date, dates: DateFormatter): string {
   const range = REPORT_RANGES[data.range].label
     .toLowerCase()
     .replace(/\s+/g, "-");
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `reports_${range}_${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}.pdf`;
+  return `reports_${range}_${dates.dayKey(at)}.pdf`;
 }
 
-function drawHeader(pdf: jsPDF, data: ReportsData, at: Date, page: number) {
+function drawHeader(
+  pdf: jsPDF,
+  data: ReportsData,
+  at: Date,
+  page: number,
+  dates: DateFormatter,
+) {
   const width = pdf.internal.pageSize.getWidth();
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const exported = `${at.toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })} (${timeZone})`;
+  // The workspace's locale and zone, like the report it heads.
+  const exported = `${dates.dateTime(at)} (${dates.timeZoneName(at)})`;
 
   pdf.setTextColor(15, 23, 42);
   pdf.setFont("helvetica", "bold");
@@ -145,6 +148,7 @@ function drawHeader(pdf: jsPDF, data: ReportsData, at: Date, page: number) {
 export async function exportReportsPdf(
   element: HTMLElement,
   data: ReportsData,
+  dates: DateFormatter,
 ): Promise<void> {
   const exportedAt = new Date();
   const previous = {
@@ -204,7 +208,7 @@ export async function exportReportsPdf(
 
     slices.forEach(([start, end], index) => {
       if (index > 0) pdf.addPage();
-      drawHeader(pdf, data, exportedAt, index + 1);
+      drawHeader(pdf, data, exportedAt, index + 1, dates);
 
       // One page's band of the capture, drawn on its own canvas.
       const sourceY = Math.round(start * scale);
@@ -237,7 +241,7 @@ export async function exportReportsPdf(
       );
     });
 
-    pdf.save(fileName(data, exportedAt));
+    pdf.save(fileName(data, exportedAt, dates));
   } finally {
     element.style.width = previous.width;
     element.style.maxWidth = previous.maxWidth;

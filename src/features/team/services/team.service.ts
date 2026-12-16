@@ -141,14 +141,14 @@ function enableSeatLimitError(limit: number) {
 }
 
 const ROLE_TO_DB: Record<TeamRole, MembershipRole> = {
-  "Tenant Admin": "tenant_admin",
+  "Workspace Admin": "tenant_admin",
   Manager: "manager",
   Agent: "agent",
   "Billing Admin": "billing_admin",
 };
 
 const ROLE_FROM_DB: Record<string, TeamRole> = {
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
   billing_admin: "Billing Admin",
@@ -452,7 +452,7 @@ export async function listTeamMembers(): Promise<TeamMember[]> {
 /**
  * Seats used and allowed on the tenant's current plan.
  *
- * A seat is any staff membership that can still sign in — the Tenant Admin
+ * A seat is any staff membership that can still sign in — the Workspace Admin
  * included, so Free's two seats mean the admin plus one other person, not two
  * on top of the admin. Disabled members are not counted: they have no access,
  * and "disable someone" is the cheaper half of the advice the invite gate
@@ -540,15 +540,18 @@ export async function inviteMember(values: InviteMemberValues): Promise<void> {
 
   assertRole(
     actor,
-    ["Tenant Admin", "Manager"],
-    "Only a Tenant Admin or Manager can invite people.",
+    ["Workspace Admin", "Manager"],
+    "Only a Workspace Admin or Manager can invite people.",
   );
 
   const choice = await resolveRoleChoice(values);
 
-  if (ADMIN_ONLY_ROLES.includes(choice.role) && actor.role !== "Tenant Admin") {
+  if (
+    ADMIN_ONLY_ROLES.includes(choice.role) &&
+    actor.role !== "Workspace Admin"
+  ) {
     throw new TeamError(
-      `Only a Tenant Admin can invite someone as ${choice.roleName}.`,
+      `Only a Workspace Admin can invite someone as ${choice.roleName}.`,
       { status: 403, code: "action-not-allowed" },
     );
   }
@@ -840,8 +843,8 @@ export async function resendInvite(values: ResendInviteValues): Promise<void> {
   const actor = await requireActor();
   assertRole(
     actor,
-    ["Tenant Admin", "Manager"],
-    "Only a Tenant Admin or Manager can resend invites.",
+    ["Workspace Admin", "Manager"],
+    "Only a Workspace Admin or Manager can resend invites.",
   );
 
   const { data: rawMember, error } = await supabase
@@ -902,7 +905,7 @@ export async function resendInvite(values: ResendInviteValues): Promise<void> {
  * has the admin's team powers over Agents and Managers, but must not be able
  * to demote, disable or remove the admins above them.
  *
- * RLS lets only a Tenant Admin write memberships, so every write that follows this check goes through the admin
+ * RLS lets only a Workspace Admin write memberships, so every write that follows this check goes through the admin
  * client, pinned to the tenant and to the role read here.
  */
 async function getEditableMember(
@@ -945,7 +948,7 @@ async function getEditableMember(
     throw new TeamError(selfMessage, { status: 409, code: selfCode });
   }
 
-  // Other Tenant Admins must not be able to demote, disable or remove the
+  // Other Workspace Admins must not be able to demote, disable or remove the
   // workspace owner. Ownership moves only through transferOwnership. (The
   // protect_primary_membership trigger enforces the same in the database.)
   if (data.is_primary) {
@@ -957,7 +960,7 @@ async function getEditableMember(
 
   if (!canEditMemberWithRole(actor.role, role)) {
     throw new TeamError(
-      `Only a Tenant Admin can manage ${roleWithArticle(role)}.`,
+      `Only a Workspace Admin can manage ${roleWithArticle(role)}.`,
       {
         status: 403,
         code: "action-not-allowed",
@@ -975,15 +978,18 @@ export async function changeMemberRole(
   const actor = await requireActor();
   assertRole(
     actor,
-    ["Tenant Admin", "Manager"],
-    "Only a Tenant Admin or Manager can change roles.",
+    ["Workspace Admin", "Manager"],
+    "Only a Workspace Admin or Manager can change roles.",
   );
 
   const choice = await resolveRoleChoice(values);
 
-  if (ADMIN_ONLY_ROLES.includes(choice.role) && actor.role !== "Tenant Admin") {
+  if (
+    ADMIN_ONLY_ROLES.includes(choice.role) &&
+    actor.role !== "Workspace Admin"
+  ) {
     throw new TeamError(
-      `Only a Tenant Admin can make someone ${roleWithArticle(choice.roleName)}.`,
+      `Only a Workspace Admin can make someone ${roleWithArticle(choice.roleName)}.`,
       { status: 403, code: "action-not-allowed" },
     );
   }
@@ -1003,7 +1009,7 @@ export async function changeMemberRole(
     });
   }
 
-  // RLS lets only a Tenant Admin write memberships, so the Manager's change --
+  // RLS lets only a Workspace Admin write memberships, so the Manager's change --
   // checked above -- is written with the admin client. Pinned to the tenant
   // and to the role we just read, so a row that changed in between (say an
   // admin promoted them meanwhile) is left alone rather than overwritten.
@@ -1041,8 +1047,8 @@ export async function changeMemberStatus(
   const actor = await requireActor();
   assertRole(
     actor,
-    ["Tenant Admin", "Manager"],
-    "Only a Tenant Admin or Manager can enable or disable members.",
+    ["Workspace Admin", "Manager"],
+    "Only a Workspace Admin or Manager can enable or disable members.",
   );
 
   const target = await getEditableMember(
@@ -1128,8 +1134,8 @@ export async function removeMember(values: RemoveMemberValues): Promise<void> {
   const actor = await requireActor();
   assertRole(
     actor,
-    ["Tenant Admin", "Manager"],
-    "Only a Tenant Admin or Manager can remove members.",
+    ["Workspace Admin", "Manager"],
+    "Only a Workspace Admin or Manager can remove members.",
   );
 
   const target = await getEditableMember(
@@ -1166,8 +1172,8 @@ export async function removeMember(values: RemoveMemberValues): Promise<void> {
  * Hands the workspace to another active team member. Only the owner can, and
  * the check lives in transfer_tenant_ownership(), which reads the tenant and
  * the caller from the session rather than from anything passed in. The new
- * owner becomes a Tenant Admin if they weren't one; the old owner stays a
- * Tenant Admin, and can now be managed like any other.
+ * owner becomes a Workspace Admin if they weren't one; the old owner stays a
+ * Workspace Admin, and can now be managed like any other.
  */
 export async function transferOwnership(
   values: TransferOwnershipValues,

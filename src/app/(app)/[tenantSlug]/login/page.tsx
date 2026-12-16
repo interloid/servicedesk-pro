@@ -7,8 +7,8 @@ import { getTenantContext } from "@/features/tenancy/services/tenant-resolver";
 import { getShellIdentity } from "@/lib/identity";
 
 export const metadata: Metadata = {
-  title: "Log in",
-  description: "Sign in to your organization workspace.",
+  title: "Sign in",
+  description: "Sign in to your workspace.",
   robots: { index: false, follow: false },
 };
 

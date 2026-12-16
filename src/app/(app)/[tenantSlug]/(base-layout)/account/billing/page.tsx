@@ -49,7 +49,7 @@ export default async function Page({ params }: PageProps) {
           </p>
 
           <p className="-mt-2 text-sm text-slate-500">
-            Ask a tenant admin or billing admin to manage billing for this
+            Ask a Workspace Admin or Billing Admin to manage billing for this
             workspace.
           </p>
         </div>

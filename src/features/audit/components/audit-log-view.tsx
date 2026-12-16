@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import * as React from "react";
 import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -135,14 +136,12 @@ function missingUserOption(
 export function AuditLogView({
   data,
   filters,
-  timeZone,
   now,
   today,
   earliest,
 }: {
   data: AuditPageData;
   filters: AuditFilters;
-  timeZone: string;
   now: number;
   today: string;
   earliest: string;
@@ -521,7 +520,6 @@ export function AuditLogView({
                       <EventRow
                         key={event.id}
                         event={event}
-                        timeZone={timeZone}
                         now={now}
                         selected={event.id === selectedId}
                         onOpen={() => setSelectedId(event.id)}
@@ -594,9 +592,7 @@ export function AuditLogView({
             TEAM_DIALOG_CONTENT,
           )}
         >
-          {shown && (
-            <AuditEventDetails event={shown} timeZone={timeZone} now={now} />
-          )}
+          {shown && <AuditEventDetails event={shown} now={now} />}
         </DialogContent>
       </Dialog>
     </>
@@ -698,17 +694,16 @@ function TabButton({
 
 function EventRow({
   event,
-  timeZone,
   now,
   selected,
   onOpen,
 }: {
   event: AuditEvent;
-  timeZone: string;
   now: number;
   selected: boolean;
   onOpen: () => void;
 }) {
+  const dates = useDateFormat();
   const ActionIcon = AUDIT_ACTION_ICONS[event.action];
 
   return (
@@ -723,7 +718,7 @@ function EventRow({
     >
       <TableCell className="px-4 py-3.5">
         <p className="font-semibold whitespace-nowrap text-foreground tabular-nums">
-          {formatAuditTimestamp(event.createdAt, timeZone)}
+          {formatAuditTimestamp(event.createdAt, dates)}
         </p>
         <p className="text-xs text-slate-500">
           {formatRelativeTime(event.createdAt, now)}

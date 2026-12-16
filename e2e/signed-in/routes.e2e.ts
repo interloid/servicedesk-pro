@@ -34,6 +34,7 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
   anonymous: [
     { route: "/", path: "/" },
     { route: "/auth/confirm", path: "/auth/confirm" },
+    { route: "/case-study", path: "/case-study" },
     { route: "/blocked", path: "/blocked" },
     { route: "/forgot-password", path: "/forgot-password" },
     { route: "/login", path: "/login" },
@@ -73,6 +74,7 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
       route: "/[tenantSlug]/customers/[customerId]",
       path: async () => `/${T}/customers/${await customerIdOf(CUSTOMER)}`,
     },
+    { route: "/[tenantSlug]/home", path: `/${T}/home` },
     { route: "/[tenantSlug]/payment/cancel", path: `/${T}/payment/cancel` },
     { route: "/[tenantSlug]/payment/success", path: `/${T}/payment/success` },
     { route: "/[tenantSlug]/reports", path: `/${T}/reports` },

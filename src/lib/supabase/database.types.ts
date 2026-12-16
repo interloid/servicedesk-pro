@@ -94,6 +94,51 @@ export type Database = {
           },
         ];
       };
+      ai_usage_events: {
+        Row: {
+          action: string;
+          created_at: string;
+          finished_at: string | null;
+          id: string;
+          input_tokens: number;
+          model: string | null;
+          output_tokens: number;
+          provider: string | null;
+          status: string;
+          tenant_id: string;
+          ticket_id: string | null;
+          user_id: string | null;
+        };
+        Insert: {
+          action: string;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          input_tokens?: number;
+          model?: string | null;
+          output_tokens?: number;
+          provider?: string | null;
+          status?: string;
+          tenant_id: string;
+          ticket_id?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          input_tokens?: number;
+          model?: string | null;
+          output_tokens?: number;
+          provider?: string | null;
+          status?: string;
+          tenant_id?: string;
+          ticket_id?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       audit_logs: {
         Row: {
           action: Database["public"]["Enums"]["audit_action"];
@@ -1665,6 +1710,8 @@ export type Database = {
           block_source: string | null;
           blocked_at: string | null;
           branding_json: Json;
+          locale: string;
+          time_zone: string;
           created_at: string;
           id: string;
           name: string;
@@ -1682,6 +1729,8 @@ export type Database = {
           blocked_at?: string | null;
           auto_close_after_days?: number;
           branding_json?: Json;
+          locale?: string;
+          time_zone?: string;
           created_at?: string;
           id?: string;
           name: string;
@@ -1699,6 +1748,8 @@ export type Database = {
           blocked_at?: string | null;
           auto_close_after_days?: number;
           branding_json?: Json;
+          locale?: string;
+          time_zone?: string;
           created_at?: string;
           id?: string;
           name?: string;
@@ -1819,6 +1870,42 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      ticket_ai_triage: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision: string | null;
+          priority: Database["public"]["Enums"]["ticket_priority"];
+          reason: string;
+          tags: string[];
+          tenant_id: string;
+          ticket_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision?: string | null;
+          priority: Database["public"]["Enums"]["ticket_priority"];
+          reason?: string;
+          tags?: string[];
+          tenant_id: string;
+          ticket_id: string;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision?: string | null;
+          priority?: Database["public"]["Enums"]["ticket_priority"];
+          reason?: string;
+          tags?: string[];
+          tenant_id?: string;
+          ticket_id?: string;
+        };
+        Relationships: [];
       };
       tickets: {
         Row: {
@@ -1982,6 +2069,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      ai_reserve_call: {
+        Args: {
+          p_action: string;
+          p_limit: number;
+          p_since: string;
+          p_tenant_id: string;
+          p_ticket_id: string | null;
+          p_user_id: string | null;
+        };
+        Returns: string | null;
+      };
       current_workspace_block: { Args: never; Returns: string | null };
       platform_analytics: { Args: { p_from: string }; Returns: Json };
       platform_db_health: { Args: never; Returns: Json };
@@ -2074,6 +2172,14 @@ export type Database = {
         Returns: number;
       };
       get_tenant_by_slug: { Args: { p_slug: string }; Returns: Json };
+      home_dashboard: {
+        Args: {
+          p_at_risk_mins?: number;
+          p_include_insights?: boolean;
+          p_my_limit?: number;
+        };
+        Returns: Json;
+      };
       is_active_membership: { Args: never; Returns: boolean };
       portal_complete_onboarding: {
         Args: { p_tenant_slug: string; p_user_id: string };

@@ -457,7 +457,7 @@ function TabbedToolbarSkeleton({
 export function PlatformTenantsSkeleton() {
   return (
     <SkeletonPage
-      label="Loading tenants…"
+      label="Loading workspaces…"
       noPageScrollbar
       className="h-full min-h-0"
     >

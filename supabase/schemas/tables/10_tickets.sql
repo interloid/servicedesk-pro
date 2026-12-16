@@ -110,6 +110,10 @@ on public.tickets(requester_customer_id);
 create index if not exists idx_ticket_created
 on public.tickets(created_at desc);
 
+-- The queue's "Updated" sort, within one workspace.
+create index if not exists idx_ticket_tenant_updated
+on public.tickets(tenant_id, updated_at desc);
+
 -- sla_tick()'s auto-close: tickets left resolved.
 create index if not exists idx_ticket_resolved_at
 on public.tickets(resolved_at)

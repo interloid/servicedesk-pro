@@ -72,7 +72,7 @@ const STATUS_LABELS: Record<Exclude<StatusFilter, "support">, string> = {
   trialing: "In trial",
   past_due: "Past due",
   suspended: "Blocked",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
   deleted: "Deleted",
 };
 
@@ -228,7 +228,7 @@ export function TenantsTable({
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatFilterCard
-          label="All Tenants"
+          label="All Workspaces"
           value={countOf("all")}
           icon={Users}
           iconClass="bg-brand-50 text-brand-700"
@@ -282,7 +282,7 @@ export function TenantsTable({
         <div className="flex items-center gap-3 border-b border-border p-3">
           <div className="min-w-0 flex-1">
             <FilterTabs
-              label="Tenant status"
+              label="Workspace status"
               value={status}
               onChange={update(setStatus)}
               options={[
@@ -324,8 +324,8 @@ export function TenantsTable({
             <SearchField
               value={query}
               onChange={update(setQuery)}
-              label="Search tenants"
-              placeholder="Search tenant (name, slug, owner, email)…"
+              label="Search workspaces"
+              placeholder="Search workspaces (name, slug, owner, email)…"
             />
           </div>
           <FilterSelect
@@ -390,8 +390,8 @@ export function TenantsTable({
       <DataTable
         rows={pageRows}
         rowKey={(tenant) => tenant.id}
-        empty="No tenants match these filters."
-        scrollLabel="Tenants"
+        empty="No workspaces match these filters."
+        scrollLabel="Workspaces"
         summary={
           <>
             {rows.length} tenant{rows.length === 1 ? "" : "s"}
@@ -414,7 +414,7 @@ export function TenantsTable({
         columns={[
           {
             key: "workspace",
-            header: "Tenant",
+            header: "Workspace",
             primary: true,
             cell: (tenant) => (
               <div className="flex min-w-0 items-center gap-3">
@@ -550,7 +550,7 @@ export function TenantsTable({
                     size="icon"
                     className={PLATFORM_ICON_BUTTON}
                     aria-label={`View ${tenant.name}`}
-                    title="View tenant and support requests"
+                    title="View workspace and support requests"
                     onClick={() =>
                       setSupportTarget({ tenantId: tenant.id, requestId: null })
                     }

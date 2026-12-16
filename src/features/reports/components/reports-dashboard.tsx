@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -99,12 +100,13 @@ export default function ReportsDashboard({ data }: ReportsDashboardProps) {
   // The report body, captured by the PDF export.
   const reportRef = React.useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = React.useState(false);
+  const dates = useDateFormat();
 
   const exportPdf = async () => {
     if (!reportRef.current || exporting) return;
     setExporting(true);
     try {
-      await exportReportsPdf(reportRef.current, data);
+      await exportReportsPdf(reportRef.current, data, dates);
     } catch (error) {
       console.error("[reports] PDF export failed:", error);
       toast.error("Couldn't export the report", {

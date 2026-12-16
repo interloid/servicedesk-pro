@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PaymentCancel } from "@/features/billing/components/payment-cancel";
 
 export const metadata: Metadata = {
-  title: "Payment cancelled",
+  title: "Payment canceled",
   robots: { index: false, follow: false },
 };
 

@@ -159,7 +159,7 @@ export function AnalyticsDashboard({
             iconClassName="bg-brand-50 text-brand-700"
           />
           <StatCard
-            label="Cancelled, last 12 months"
+            label="Canceled, last 12 months"
             value={formatNumber(churned)}
             hint={`${metrics.churnedThisMonth} this month`}
             icon={UserMinus}
@@ -248,14 +248,14 @@ export function AnalyticsDashboard({
 
           <ChartCard
             icon={Building2}
-            title="New and cancelled workspaces"
+            title="New and canceled workspaces"
             description="By month, last 12 months."
           >
             <MonthlyBarChart
               data={revenueSeries}
               series={[
                 { key: "newTenants", name: "New", color: TEAL },
-                { key: "churned", name: "Cancelled", color: RED },
+                { key: "churned", name: "Canceled", color: RED },
               ]}
             />
           </ChartCard>

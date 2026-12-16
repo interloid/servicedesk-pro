@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getWorkspaceDateFormat } from "@/lib/datetime.server";
 import { cache } from "react";
 import { getTenantIdBySlug } from "@/features/tenancy/services/tenant-resolver";
 import { getSessionUser } from "@/lib/session-user";
@@ -41,6 +42,10 @@ import { getInitials } from "@/lib/format";
 import { trustedCustomerAvatarUrl } from "@/features/portal/avatar-url";
 import { filterToPostgrest } from "@/features/saved-view/filters";
 import { ilikeOrValue } from "@/lib/postgrest";
+import {
+  DEFAULT_TICKET_SORT,
+  ticketOrderTerms,
+} from "@/features/tickets/lib/sort";
 import {
   attachmentContentType,
   attachmentExtension,
@@ -285,7 +290,7 @@ export async function fetchTenantTickets(
 ): Promise<{ tickets: Ticket[]; totalCount: number }> {
   const supabase = await createSupabaseServerClient();
   const tenantid = await getTenantIdBySlug(tenant);
-  if (!tenantid) throw new Error("Tenant not found.");
+  if (!tenantid) throw new Error("Workspace not found.");
 
   // No process_sla_breaches() here: pg_cron's sla_tick() marks overdue
   // clocks every 15 minutes, and the list works out breaches from due_at itself
@@ -298,8 +303,7 @@ export async function fetchTenantTickets(
     viewFilter,
     page = 1,
     limit = 8,
-    sort,
-    sortOrder,
+    sort = DEFAULT_TICKET_SORT,
   } = options;
 
   const from = (page - 1) * limit;
@@ -350,12 +354,16 @@ export async function fetchTenantTickets(
   const filters = { search, priority, status, assigneeUserId, viewLogic };
   query = applyTicketFilters(query, filters);
 
-  const sortColumn = sort === "subject" ? "subject" : "created_at";
-  const sortAscending = sortOrder === "asc";
+  // sla_due_at is a computed field (public.sla_due_at), ordered by like a
+  // column; ticketOrderTerms ends on id so pages never repeat a ticket.
+  for (const term of ticketOrderTerms(sort)) {
+    query = query.order(term.column, {
+      ascending: term.ascending,
+      ...(term.nullsFirst !== undefined && { nullsFirst: term.nullsFirst }),
+    });
+  }
 
-  const { data, error, count } = await query
-    .order(sortColumn, { ascending: sortAscending })
-    .range(from, to);
+  const { data, error, count } = await query.range(from, to);
 
   // A page past the last row is PGRST103 (416), not an empty result. Treat it
   // as an empty page with the real total, so the table's "past the last
@@ -449,6 +457,8 @@ async function attachSlaInfo(tickets: Ticket[]): Promise<Ticket[]> {
   }
 
   const now = Date.now();
+  // One workspace per list: its "Resumes Mon 9:00 AM" reads in its own zone.
+  const dates = await getWorkspaceDateFormat(tickets[0].tenant_id);
 
   return tickets.map((t) => {
     const tags = tagsByTicket.get(t.id) || [];
@@ -481,7 +491,7 @@ async function attachSlaInfo(tickets: Ticket[]): Promise<Ticket[]> {
       };
     }
 
-    const clock = computeSlaClock(ev, now, warnMins, calendar, dayMins);
+    const clock = computeSlaClock(ev, now, dates, warnMins, calendar, dayMins);
     return {
       ...t,
       tags,
@@ -572,7 +582,7 @@ export async function setTicketTags(
 ): Promise<TicketTag[]> {
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   // ticket_tags only checks the ticket exists somewhere: confirm it is this
   // tenant's (and visible to the caller) before linking anything to it.
@@ -871,7 +881,7 @@ export async function createTenantTicket(
   // assigns it under a per-tenant lock, so deletes and parallel creates can't
   // hand out one that is taken.
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   const { data, error } = await supabase
     .from("tickets")
@@ -996,7 +1006,7 @@ export async function createMessage(params: {
 }) {
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(params.tenantSlug);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
   const { data, error } = await supabase
     .from("ticket_messages")
     .insert({
@@ -1028,7 +1038,7 @@ export async function markTicketOpened(
 ) {
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenantSlug);
-  if (!tenantId) throw new Error("Tenant not found");
+  if (!tenantId) throw new Error("Workspace not found");
 
   const { data, error } = await supabase
     .from("tickets")
@@ -1058,7 +1068,7 @@ export async function updateTicketDetails(
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenantSlug);
 
-  if (!tenantId) throw new Error("Tenant not found");
+  if (!tenantId) throw new Error("Workspace not found");
 
   const { data, error } = await supabase
     .from("tickets")
@@ -1146,7 +1156,7 @@ export async function bulkUpdateTickets(
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenantSlug);
 
-  if (!tenantId) throw new Error("Tenant not found");
+  if (!tenantId) throw new Error("Workspace not found");
 
   // RLS skips rows the caller may not change without an error, so count the
   // rows that actually changed.
@@ -1264,7 +1274,7 @@ async function requireStaffUploader(
   ticketId: string | null,
 ): Promise<{ tenantId: string; userId: string }> {
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   const identity = await getCurrentUserIdentity(tenant);
   if (
@@ -1353,7 +1363,7 @@ export async function createTicketUploadTargets(params: {
       .createSignedUploadUrl(path);
     if (error || !data) {
       fail(
-        "authorise upload",
+        "authorize upload",
         error ?? { message: "no token returned" },
         "Couldn't start the upload. Try again.",
       );
@@ -1599,7 +1609,7 @@ export async function searchTenantCustomers(
 ): Promise<Customer[]> {
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   let request = supabase
     .from("customers")
@@ -1650,7 +1660,7 @@ export async function searchTenantTickets(
 ): Promise<TicketSearchHit[]> {
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   // Same escaping as the list search: these are or-filter syntax.
   const term = query.trim().slice(0, 100);

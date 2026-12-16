@@ -9,7 +9,7 @@ import { getPlatformTenants } from "@/features/platform-admin/services/platform-
 import { listPlatformSupportRequests } from "@/features/platform-admin/services/platform-support.service";
 
 export const metadata: Metadata = {
-  title: "Tenants",
+  title: "Workspaces",
   description: "Manage every workspace on the platform.",
   robots: { index: false, follow: false },
 };
@@ -29,7 +29,7 @@ export default async function PlatformTenantsPage() {
       <PlatformPageHeader
         eyebrow="Manage platform"
         icon={Building2}
-        title="Tenants"
+        title="Workspaces"
         description="All workspaces on the platform, with plan, seats, status and support requests."
       />
 

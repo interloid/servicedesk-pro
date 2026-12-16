@@ -4,7 +4,10 @@ import {
   STEP_LIMIT_REPLY,
   isTimeout,
   stripThinking,
+  tokenCount,
   type ChatProvider,
+  type ProviderCompleteInput,
+  type ProviderCompleteResult,
   type ProviderRunInput,
   type ProviderRunResult,
 } from "@/features/chatbot/providers/types";
@@ -35,6 +38,8 @@ type OllamaChatResponse = {
     tool_calls?: OllamaToolCall[];
   };
   done_reason?: string;
+  prompt_eval_count?: number;
+  eval_count?: number;
 };
 
 /** Per model call. Local models on a laptop can be slow to load the first time. */
@@ -69,7 +74,7 @@ export function createOllamaProvider(
       ];
 
       for (let step = 1; step <= maxSteps; step++) {
-        const message = await chat(fetchImpl, baseUrl, {
+        const { message } = await chat(fetchImpl, baseUrl, {
           model,
           messages,
           tools: toolDefinitions,
@@ -110,6 +115,31 @@ export function createOllamaProvider(
 
       return { text: STEP_LIMIT_REPLY, outcome: "step_limit", steps: maxSteps };
     },
+
+    async complete({
+      system,
+      prompt,
+      maxTokens,
+    }: ProviderCompleteInput): Promise<ProviderCompleteResult> {
+      const { message, data } = await chat(fetchImpl, baseUrl, {
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        stream: false,
+        options: { num_predict: maxTokens },
+      });
+
+      return {
+        text: stripThinking(message.content ?? ""),
+        refused: false,
+        usage: {
+          inputTokens: tokenCount(data.prompt_eval_count),
+          outputTokens: tokenCount(data.eval_count),
+        },
+      };
+    },
   };
 }
 
@@ -117,7 +147,10 @@ async function chat(
   fetchImpl: typeof fetch,
   baseUrl: string,
   body: unknown,
-): Promise<NonNullable<OllamaChatResponse["message"]>> {
+): Promise<{
+  message: NonNullable<OllamaChatResponse["message"]>;
+  data: OllamaChatResponse;
+}> {
   let response: Response;
 
   try {
@@ -154,7 +187,7 @@ async function chat(
     });
   }
 
-  return data.message;
+  return { message: data.message, data };
 }
 
 /** Ollama sends an object; some models put a JSON string there instead. */

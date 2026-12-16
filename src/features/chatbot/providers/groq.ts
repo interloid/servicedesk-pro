@@ -5,7 +5,10 @@ import {
   isTimeout,
   parseRetryAfter,
   stripThinking,
+  tokenCount,
   type ChatProvider,
+  type ProviderCompleteInput,
+  type ProviderCompleteResult,
   type ProviderRunInput,
   type ProviderRunResult,
 } from "@/features/chatbot/providers/types";
@@ -45,6 +48,7 @@ type GroqAssistantMessage = {
 
 type GroqResponse = {
   choices?: { finish_reason?: string; message?: GroqAssistantMessage }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
 };
 
 type GroqErrorBody = { error?: { code?: string; message?: string } };
@@ -84,7 +88,7 @@ export function createGroqProvider(
       ];
 
       for (let step = 1; step <= maxSteps; step++) {
-        const message = await complete(fetchImpl, apiKey, {
+        const { message } = await request(fetchImpl, apiKey, {
           model,
           messages,
           tools: toolDefinitions,
@@ -127,6 +131,31 @@ export function createGroqProvider(
 
       return { text: STEP_LIMIT_REPLY, outcome: "step_limit", steps: maxSteps };
     },
+
+    async complete({
+      system,
+      prompt,
+      maxTokens,
+    }: ProviderCompleteInput): Promise<ProviderCompleteResult> {
+      const { message, usage } = await request(fetchImpl, apiKey, {
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        max_completion_tokens: maxTokens,
+        ...reasoning,
+      });
+
+      return {
+        text: stripThinking(message.content ?? ""),
+        refused: false,
+        usage: {
+          inputTokens: tokenCount(usage?.prompt_tokens),
+          outputTokens: tokenCount(usage?.completion_tokens),
+        },
+      };
+    },
   };
 }
 
@@ -135,12 +164,12 @@ export function createGroqProvider(
  * `tool_use_failed`) is retried once, since a second sample usually gets it
  * right; every other failure becomes a ChatProviderError.
  */
-async function complete(
+async function request(
   fetchImpl: typeof fetch,
   apiKey: string,
   body: unknown,
   attempt = 1,
-): Promise<GroqAssistantMessage> {
+): Promise<{ message: GroqAssistantMessage; usage: GroqResponse["usage"] }> {
   let response: Response;
 
   try {
@@ -171,7 +200,7 @@ async function complete(
       code === "tool_use_failed" &&
       attempt === 1
     ) {
-      return complete(fetchImpl, apiKey, body, attempt + 1);
+      return request(fetchImpl, apiKey, body, attempt + 1);
     }
 
     switch (response.status) {
@@ -202,7 +231,7 @@ async function complete(
     });
   }
 
-  return message;
+  return { message, usage: data?.usage };
 }
 
 function errorCode(body: string): string | undefined {

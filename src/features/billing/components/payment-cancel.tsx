@@ -83,7 +83,7 @@ function PaymentCancelContent() {
     state === "checking"
       ? "Checking Plan Status"
       : state === "restored"
-        ? "Plan Change Cancelled"
+        ? "Plan Change Canceled"
         : state === "noop"
           ? "Payment Not Completed"
           : "Something Went Wrong";
@@ -92,9 +92,9 @@ function PaymentCancelContent() {
     state === "checking"
       ? "Making sure your previous plan is safe..."
       : state === "restored"
-        ? `Your plan change was cancelled and your previous plan${planName ? ` (${planName})` : ""} has been restored. No charges were made and nothing was cancelled.`
+        ? `Your plan change was canceled and your previous plan${planName ? ` (${planName})` : ""} has been restored. No charges were made and nothing was canceled.`
         : state === "noop"
-          ? "Your plan change was cancelled or could not be processed. No charges were made and your plan is unchanged."
+          ? "Your plan change was canceled or could not be processed. No charges were made and your plan is unchanged."
           : "We couldn't confirm the plan status. Please check your account plans page - your current plan is safe.";
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import {
   Bot,
   Loader2,
@@ -60,6 +61,7 @@ import {
   resetTime,
 } from "@/features/chatbot/components/chat-usage-meter";
 import { PORTAL_ROUTES, portalPath } from "@/features/portal/portal";
+import { APP_ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type StoredChat = { items: ChatItem[]; draft: ChatDraft | null };
@@ -163,6 +165,7 @@ export function PortalChatWidget({
   };
 
   const [open, setOpen] = useState(false);
+  const dates = useDateFormat();
   const [expanded, setExpanded] = useState(false);
   const [teaser, setTeaser] = useState(false);
   const [items, setItems] = useState<ChatItem[]>([greeting]);
@@ -470,7 +473,7 @@ export function PortalChatWidget({
   // A fresh chat holds only the greeting: show the welcome screen instead.
   const welcome =
     !draft && !isSending && items.length === 1 && items[0]?.id === "greeting";
-  const resets = resetTime(usage);
+  const resets = resetTime(usage, dates);
 
   return (
     <>
@@ -512,11 +515,12 @@ export function PortalChatWidget({
                 Support
               </h2>
               {/* The status sits on its own tinted chip, so it never reads as
-                  part of the name: this is automated, not a person. */}
+                  part of the name: this is an AI, not a person, and says so
+                  in those words. */}
               <p className="mt-1 flex min-w-0 items-center gap-2 text-xs">
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-current/15 px-2 py-0.5 text-[11px] leading-4 font-semibold">
                   <Bot aria-hidden className="size-3" />
-                  Automated assistant
+                  AI assistant
                 </span>
                 <span className="truncate text-current/70">
                   Replies instantly
@@ -694,7 +698,17 @@ export function PortalChatWidget({
             >
               <p className="flex min-w-0 items-center gap-1">
                 <ShieldCheck className="size-3 shrink-0" aria-hidden />
-                AI can make mistakes. Nothing is submitted until you confirm.
+                <span>
+                  AI can make mistakes. Check important details.{" "}
+                  <Link
+                    href={APP_ROUTES.PRIVACY}
+                    target="_blank"
+                    rel="noopener"
+                    className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  >
+                    Privacy
+                  </Link>
+                </span>
               </p>
               <ChatUsageMeter usage={usage} />
             </div>

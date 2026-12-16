@@ -5,6 +5,7 @@ import {
   slaMsBetween,
   usableCalendar,
 } from "@/features/tickets/lib/sla-calendar";
+import type { DateFormatter } from "@/lib/datetime";
 
 /**
  * Amber lead when a policy's own warning lead isn't known. Matches the
@@ -59,6 +60,8 @@ export interface SlaClock {
 export function computeSlaClock(
   ev: SlaEvent,
   now: number,
+  /** The workspace's formatter, for "Resumes Mon 9:00 AM". */
+  dates: DateFormatter,
   warnBeforeMins: number = DEFAULT_SLA_WARN_MINS,
   calendar?: SlaCalendar | null,
   dayMins = 1440,
@@ -129,7 +132,7 @@ export function computeSlaClock(
 
   // Outside business hours nothing counts: a ticket opened at night waits for
   // the morning, and the card flips to a live countdown at opening on its own.
-  const waiting = slaWaiting(start, now, cal);
+  const waiting = slaWaiting(start, now, cal, dates);
   if (waiting) {
     return {
       state: "waiting",
@@ -160,26 +163,31 @@ function slaWaiting(
   start: number,
   now: number,
   cal: SlaCalendar | null,
+  dates: DateFormatter,
 ): { opensAt: number; text: string } | null {
   const opensAt = nextWorkingStart(now, cal);
   if (opensAt === null || opensAt <= now) return null;
   const started = slaMsBetween(start, now, cal) > 0;
   return {
     opensAt,
-    text: `${started ? "Resumes" : "Starts"} ${formatOpening(opensAt, now)}`,
+    text: `${started ? "Resumes" : "Starts"} ${formatOpening(opensAt, now, dates)}`,
   };
 }
 
-/** "10:00 AM" today, "tomorrow 10:00 AM", otherwise "Mon 10:00 AM". */
-export function formatOpening(at: number, now: number): string {
-  const time = new Date(at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const day = (ms: number) => new Date(ms).toDateString();
-  if (day(at) === day(now)) return time;
-  if (day(at) === day(now + 86_400_000)) return `tomorrow ${time}`;
-  return `${new Date(at).toLocaleDateString([], { weekday: "short" })} ${time}`;
+/**
+ * "10:00 AM" today, "tomorrow 10:00 AM", otherwise "Mon 10:00 AM". Days are
+ * the workspace's (DateFormatter), so "tomorrow" means the same to everyone.
+ */
+export function formatOpening(
+  at: number,
+  now: number,
+  dates: DateFormatter,
+): string {
+  const time = dates.time(at);
+  const days = dates.daysAgo(at, now);
+  if (days === 0) return time;
+  if (days === -1) return `tomorrow ${time}`;
+  return `${dates.weekday(at, "short")} ${time}`;
 }
 
 /**
@@ -187,18 +195,17 @@ export function formatOpening(at: number, now: number): string {
  * 10:00 AM", "Monday at 10:00 AM" within the week, otherwise "Oct 20 at
  * 10:00 AM".
  */
-export function formatOpeningLong(at: number, now: number): string {
-  const time = new Date(at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const day = (ms: number) => new Date(ms).toDateString();
-  if (day(at) === day(now)) return `today at ${time}`;
-  if (day(at) === day(now + 86_400_000)) return `tomorrow at ${time}`;
+export function formatOpeningLong(
+  at: number,
+  now: number,
+  dates: DateFormatter,
+): string {
+  const time = dates.time(at);
+  const days = dates.daysAgo(at, now);
+  if (days === 0) return `today at ${time}`;
+  if (days === -1) return `tomorrow at ${time}`;
   const date =
-    at - now < 6 * 86_400_000
-      ? new Date(at).toLocaleDateString([], { weekday: "long" })
-      : new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+    at - now < 6 * 86_400_000 ? dates.weekday(at, "long") : dates.monthDay(at);
   return `${date} at ${time}`;
 }
 
@@ -226,7 +233,11 @@ export type LiveSla = {
  * Recompute the list's SLA badge at `now` from the snapshot attachSlaInfo put
  * on the row, so the countdown ticks without a server round-trip.
  */
-export function computeLiveSla(ticket: Ticket, now: number): LiveSla {
+export function computeLiveSla(
+  ticket: Ticket,
+  now: number,
+  dates: DateFormatter,
+): LiveSla {
   const { sla_status, sla_due_at } = ticket;
   const cal = usableCalendar(ticket.sla_calendar);
   const dayMins = cal ? (ticket.sla_day_mins ?? 1440) : 1440;
@@ -278,6 +289,7 @@ export function computeLiveSla(ticket: Ticket, now: number): LiveSla {
     ticket.sla_started_at ? new Date(ticket.sla_started_at).getTime() : now,
     now,
     cal,
+    dates,
   );
   if (waiting) return { type: "waiting", text: waiting.text };
 

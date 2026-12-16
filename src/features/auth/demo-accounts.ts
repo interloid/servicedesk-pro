@@ -54,7 +54,7 @@ function buildAccounts(): DemoAccount[] {
 
   const accounts: DemoAccount[] = [
     {
-      role: "Tenant Admin",
+      role: "Workspace Admin",
       description: "Runs the workspace: team, settings and billing",
       summary: "Team, settings, billing",
       details: {
@@ -129,7 +129,7 @@ function buildAccounts(): DemoAccount[] {
         can: [
           "Submit requests with attachments",
           "Track progress and reply to the team",
-          "Help centre articles and the chat assistant",
+          "Help center articles and the chat assistant",
           "Profile and password settings",
         ],
         cannot: "Sees only their own requests",

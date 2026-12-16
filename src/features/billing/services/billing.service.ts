@@ -175,7 +175,7 @@ export async function changeTenantPlan(
     const tenantId = await getTenantIdBySlug(tenantSlug);
 
     if (!tenantId) {
-      return { success: false, error: "Tenant not found" };
+      return { success: false, error: "Workspace not found" };
     }
 
     const canManage = await canManageTenantBilling(user.id, tenantId);
@@ -183,8 +183,7 @@ export async function changeTenantPlan(
     if (!canManage) {
       return {
         success: false,
-        error:
-          "Forbidden: you do not have billing permissions for this tenant.",
+        error: "You don't have billing permissions for this workspace.",
       };
     }
 
@@ -284,7 +283,7 @@ export async function abortPlanSwitch(
     const tenantId = await getTenantIdBySlug(tenantSlug);
 
     if (!tenantId) {
-      return { success: false, error: "Tenant not found" };
+      return { success: false, error: "Workspace not found" };
     }
 
     const canManage = await canManageTenantBilling(user.id, tenantId);
@@ -292,8 +291,7 @@ export async function abortPlanSwitch(
     if (!canManage) {
       return {
         success: false,
-        error:
-          "Forbidden: you do not have billing permissions for this tenant.",
+        error: "You don't have billing permissions for this workspace.",
       };
     }
 
@@ -653,7 +651,7 @@ export async function cancelSubscription(
   const tenantId = await getTenantIdBySlug(tenantSlug);
 
   if (!tenantId) {
-    return { success: false, error: "Tenant not found" };
+    return { success: false, error: "Workspace not found" };
   }
 
   const canManage = await canManageTenantBilling(user.id, tenantId);
@@ -661,7 +659,7 @@ export async function cancelSubscription(
   if (!canManage) {
     return {
       success: false,
-      error: "Forbidden: you do not have billing permissions for this tenant.",
+      error: "You don't have billing permissions for this workspace.",
     };
   }
 

@@ -20,7 +20,7 @@ import { tenantPath } from "@/lib/tenancy";
 /**
  * Support impersonation (migration 20261117160000).
  *
- * A platform admin signs in as the Tenant Admin who granted workspace access on
+ * A platform admin signs in as the Workspace Admin who granted workspace access on
  * a support request, with that admin's full access, while the grant lasts. The
  * browser then holds a real Auth session for that admin; the database tags it
  * (impersonated_by claim), pins it to the granting workspace, records every
@@ -71,7 +71,7 @@ async function recordAudit(
 
 /**
  * Who support may sign in as on this request: the admin who granted access,
- * while the grant is live and they are still an active Tenant Admin. Null
+ * while the grant is live and they are still an active Workspace Admin. Null
  * otherwise -- the reason is not shown; the console just offers no button.
  */
 export async function impersonationTarget(

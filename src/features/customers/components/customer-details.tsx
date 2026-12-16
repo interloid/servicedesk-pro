@@ -1,4 +1,5 @@
 import Link from "@/components/shared/hover-prefetch-link";
+import { getStaffDateFormat } from "@/lib/datetime.server";
 import type { ReactNode } from "react";
 import {
   Building2,
@@ -65,7 +66,7 @@ const PORTAL_DESCRIPTION =
  * a page of tickets can be shared, bookmarked and stepped back out of. Only the
  * tab strip (which reads the URL) and the copy buttons are client code.
  */
-export function CustomerHeader({
+export async function CustomerHeader({
   customer,
   tenant,
   ticketTotal,
@@ -74,6 +75,7 @@ export function CustomerHeader({
   tenant: string;
   ticketTotal: number;
 }) {
+  const dates = await getStaffDateFormat(tenant);
   return (
     <>
       <div>
@@ -129,7 +131,7 @@ export function CustomerHeader({
               ) : null}
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Customer since {formatCustomerDate(customer.createdAt)}
+              Customer since {formatCustomerDate(customer.createdAt, dates)}
             </p>
           </div>
         </div>
@@ -498,7 +500,7 @@ function ContactRow({
  * whole row is clickable while the table keeps its semantics and there is one
  * tab stop per ticket rather than one per cell.
  */
-function TicketTable({
+async function TicketTable({
   tickets,
   now,
   tenant,
@@ -511,6 +513,7 @@ function TicketTable({
   /** The rule under a section heading. Only passed where one is drawn. */
   className?: string;
 }) {
+  const dates = await getStaffDateFormat(tenant);
   if (tickets.length === 0) {
     return (
       // pt-6 rather than the pt-2 a heading would want: the Tickets tab draws
@@ -609,7 +612,7 @@ function TicketTable({
                   "whitespace-nowrap text-slate-600 dark:text-muted-foreground",
                 )}
               >
-                {formatCustomerDate(ticket.createdAt)}
+                {formatCustomerDate(ticket.createdAt, dates)}
               </TableCell>
               <TableCell
                 className={cn(

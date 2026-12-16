@@ -87,9 +87,10 @@ export async function GET(request: NextRequest) {
       return rejectSession("not_member");
     }
 
-    const landing = isTenantRouteAllowed(role, destination)
-      ? destination
-      : defaultTenantLanding(role);
+    const landing =
+      destination !== "/" && isTenantRouteAllowed(role, destination)
+        ? destination
+        : defaultTenantLanding(role);
 
     return NextResponse.redirect(
       new URL(tenantPath(tenantSlug, landing), origin),

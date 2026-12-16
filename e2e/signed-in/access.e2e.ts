@@ -51,6 +51,14 @@ test.describe("plan gates", () => {
         await expect(page.getByText(/upgrade/i).first()).toBeVisible();
       });
     }
+
+    test("home leaves out first response and CSAT", async ({ page }) => {
+      await page.goto(`/${FREE_TENANT}/home`);
+
+      await expect(page.getByText("First response & CSAT")).toBeVisible();
+      await expect(page.getByText("Customer satisfaction")).toHaveCount(0);
+      await expect(page.getByText(/upgrade/i)).toHaveCount(0);
+    });
   });
 
   test.describe("Pro", () => {
@@ -78,6 +86,22 @@ test.describe("roles", () => {
   test.describe("billing admin", () => {
     test.use({ storageState: sessionFile("proBilling") });
 
+    test("lands on billing, not home", async ({ page }) => {
+      await page.goto(`/${PRO_TENANT}`);
+
+      await expect(page).toHaveURL(
+        new RegExp(`/${PRO_TENANT}/account/billing`),
+      );
+    });
+
+    test("is sent from home to billing", async ({ page }) => {
+      await page.goto(`/${PRO_TENANT}/home`);
+
+      await expect(page).toHaveURL(
+        new RegExp(`/${PRO_TENANT}/account/billing`),
+      );
+    });
+
     test("is sent from tickets to billing", async ({ page }) => {
       await page.goto(`/${PRO_TENANT}/tickets`);
 
@@ -89,6 +113,16 @@ test.describe("roles", () => {
 
   test.describe("agent", () => {
     test.use({ storageState: sessionFile("proAgent") });
+
+    test("lands on home", async ({ page }) => {
+      await page.goto(`/${PRO_TENANT}`);
+
+      await expect(page).toHaveURL(new RegExp(`/${PRO_TENANT}/home$`));
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Home" }),
+      ).toBeVisible();
+      await expect(page.getByText("Customer satisfaction")).toBeVisible();
+    });
 
     test("can open tickets", async ({ page }) => {
       await page.goto(`/${PRO_TENANT}/tickets`);

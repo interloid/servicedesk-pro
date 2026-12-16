@@ -90,12 +90,14 @@ function dbError(
  */
 export async function canManageSla(): Promise<boolean> {
   const role = await getCallerRole();
-  return role === "Tenant Admin" || role === "Manager";
+  return role === "Workspace Admin" || role === "Manager";
 }
 
 async function assertCanManageSla(): Promise<void> {
   if (!(await canManageSla())) {
-    throw new Error("Only tenant admins and managers can change SLA settings.");
+    throw new Error(
+      "Only Workspace Admins and Managers can change SLA settings.",
+    );
   }
 }
 
@@ -631,7 +633,7 @@ export async function updateBusinessHoursSchedule(
   await assertCanManageSla();
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   // No lock once the calendar has timed tickets: the
   // business_hours_retime_sla_events trigger re-lays running clocks on the
@@ -672,7 +674,7 @@ export async function updateBusinessHoursHolidays(
   await assertCanManageSla();
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   // Running clocks are re-timed by the retime trigger, as for the hours.
   const row = await loadBusinessHoursRow(supabase, tenantId, id);
@@ -1079,7 +1081,7 @@ export async function createSlaPolicy(tenant: string, dto: CreateSlaPolicyDto) {
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
 
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   // The plan's cap, enforced here and not only by the list's button.
   const [quota, used] = await Promise.all([
@@ -1175,7 +1177,7 @@ export async function updateSlaPolicy(
   const supabase = await createSupabaseServerClient();
   const tenantId = await getTenantIdBySlug(tenant);
 
-  if (!tenantId) throw new Error("Tenant not found.");
+  if (!tenantId) throw new Error("Workspace not found.");
 
   // The whole row, kept so a failed later step can put it back.
   const { data: current, error: readError } = await supabase

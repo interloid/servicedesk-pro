@@ -10,6 +10,7 @@ import {
   allowsExistingSession,
   defaultTenantLanding,
   isCentralPath,
+  isMarketingPath,
   isInfrastructurePath,
   isPortalPath,
   PORTAL_PATH_PREFIX,
@@ -368,7 +369,7 @@ async function routeRequest(request: NextRequest): Promise<NextResponse> {
     ? tenantLabelFromHost(hostHeader)
     : null;
 
-  if (subdomainSlug && isCentralPath(pathname)) {
+  if (subdomainSlug && (isCentralPath(pathname) || isMarketingPath(pathname))) {
     if (pathname === APP_ROUTES.LOGIN) {
       const next = url.searchParams.get("next");
 
@@ -391,6 +392,11 @@ async function routeRequest(request: NextRequest): Promise<NextResponse> {
         response,
       );
     }
+  }
+
+  // Marketing pages are for everyone: no workspace redirect, no sign-in.
+  if (isMarketingPath(pathname)) {
+    return response;
   }
 
   if (isCentralPath(pathname)) {

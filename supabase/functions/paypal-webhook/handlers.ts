@@ -1,4 +1,5 @@
 import { getPlatformBrand } from "../_shared/platform-brand.ts";
+import { workspaceDates } from "../_shared/workspace-dates.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateInvoicePdf } from "./pdf.ts";
 import { uploadInvoicePdf, getInvoiceSignedUrl } from "./storage.ts";
@@ -68,6 +69,13 @@ function addMonths(iso: string, months = 1): string {
   return date.toISOString();
 }
 
+/** The tenants columns an invoice reads: its name, and how it writes dates. */
+type InvoiceTenant = {
+  name?: string;
+  locale?: string | null;
+  time_zone?: string | null;
+};
+
 type EmbeddedPlan = {
   name?: string;
   price_month?: number | string;
@@ -92,7 +100,7 @@ function cycleCharge(plan: EmbeddedPlan | null | undefined): number {
  */
 type SubscriptionWithPlan = SubscriptionRow & {
   plans?: EmbeddedPlan | EmbeddedPlan[] | null;
-  tenants?: { name?: string } | { name?: string }[] | null;
+  tenants?: InvoiceTenant | InvoiceTenant[] | null;
 };
 
 /** The tenant that owns this agreement, live or awaiting approval. */
@@ -967,7 +975,7 @@ export async function handlePaymentCompleted(event: WebhookEvent) {
       // subscriptions now has three FKs to plans (plan_id, next_plan_id,
       // pending_plan_id), so the embed MUST name the one it means or
       // PostgREST rejects it as ambiguous (PGRST201).
-      "*, plans!subscriptions_plan_id_fkey(name, price_month, price_amount, billing_interval), tenants(name)",
+      "*, plans!subscriptions_plan_id_fkey(name, price_month, price_amount, billing_interval), tenants(name, locale, time_zone)",
     )
     .eq("paypal_subscription_id", subscriptionId)
     .single();
@@ -1188,6 +1196,7 @@ export async function handlePaymentCompleted(event: WebhookEvent) {
         next_billing_amount: nextBillingAmount,
       },
       await getPlatformBrand(admin),
+      workspaceDates(tenant ?? null),
     );
 
     storagePath = await uploadInvoicePdf(
@@ -1357,7 +1366,7 @@ export async function handleOrderCompleted(event: WebhookEvent) {
 
   const { data: tenant } = await admin
     .from("tenants")
-    .select("name")
+    .select("name, locale, time_zone")
     .eq("id", invoiceTenantId)
     .maybeSingle();
 
@@ -1419,6 +1428,7 @@ export async function handleOrderCompleted(event: WebhookEvent) {
         next_billing_amount: nextBillingAmount,
       },
       await getPlatformBrand(admin),
+      workspaceDates(tenant),
     );
 
     storagePath = await uploadInvoicePdf(invoiceTenantId, invoice.id, pdf);

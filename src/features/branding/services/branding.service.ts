@@ -433,7 +433,7 @@ async function requireAdmin(supabase: SupabaseClient): Promise<BrandingActor> {
   const actor = await requireActor(supabase);
 
   if (actor.role !== "tenant_admin") {
-    throw new BrandingError("Only a Tenant Admin can change branding.", {
+    throw new BrandingError("Only a Workspace Admin can change branding.", {
       status: 403,
       code: "action-not-allowed",
     });
