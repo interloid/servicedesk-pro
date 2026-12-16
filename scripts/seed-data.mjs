@@ -870,6 +870,140 @@ export const TICKET_PLANS = [
   ],
 ];
 
+/**
+ * Knowledge base articles every demo workspace gets: six published, one draft,
+ * so the staff list shows both states and the portal has something to search.
+ * {tenant} is the workspace name. They describe only what the portal really
+ * does (requests, statuses, replies, files, sign-in), so the portal assistant
+ * can cite them without saying anything untrue.
+ *
+ * by: "owner" (the Workspace Admin) or "agent" (the first agent).
+ */
+export const KB_ARTICLES = [
+  {
+    title: "Getting started with {tenant} support",
+    category: "Getting started",
+    status: "published",
+    by: "owner",
+    body: `Welcome to the {tenant} support portal. Here you can raise a request, follow its progress and reply to our team in one place.
+
+## What you can do here
+
+- **Raise a request** for anything you need help with.
+- **Follow your requests** under *Your requests*, with every reply in one thread.
+- **Search the help center** for answers you can use straight away.
+
+## Your first request
+
+1. Select **New request**.
+2. Give it a short subject, such as "Invoice shows the wrong address".
+3. Describe what is happening, where, and since when.
+4. Add screenshots or files if they help.
+
+We reply on the request, and you'll get an email when we do.`,
+  },
+  {
+    title: "How to write a request we can solve quickly",
+    category: "Getting started",
+    status: "published",
+    by: "owner",
+    body: `The more we know up front, the fewer questions we need to ask. A good request answers four things:
+
+1. **What is happening?** Describe what you see, and what you expected instead.
+2. **Where?** The page, product or device, and the browser if it's on the web.
+3. **Since when?** If it started after a change, mention the change.
+4. **Any error message?** Copy it word for word, or attach a screenshot.
+
+## Example
+
+> Since Monday, the monthly report page shows a blank chart in Chrome on my work laptop. Firefox works. No error message.
+
+That's enough for us to start straight away.`,
+  },
+  {
+    title: "What the request statuses mean",
+    category: "Your requests",
+    status: "published",
+    by: "owner",
+    body: `Every request shows a status, so you always know whose turn it is.
+
+| Status | What it means |
+| --- | --- |
+| **Open** | We're working on it. |
+| **Waiting on you** | We've asked you something. Reply on the request to keep it moving. |
+| **Resolved** | We think it's fixed. If it isn't, reply and it opens again. |
+
+## Waiting on you
+
+When a request is waiting on you, we can't go further until you reply. Open the request, read our latest message and answer it there.`,
+  },
+  {
+    title: "Replying to a request and attaching files",
+    category: "Your requests",
+    status: "published",
+    by: "owner",
+    body: `Keep the whole conversation on the request, so everyone working on it sees the same history.
+
+## To reply
+
+1. Open **Your requests** and select the request.
+2. Write your message in the box at the bottom.
+3. Select **Send**.
+
+## To attach files
+
+Use the paperclip next to the message box to add screenshots, logs or documents. Attach them to the message they belong to, and name them clearly, such as \`error-on-checkout.png\`.
+
+Never send passwords or full card numbers in a request.`,
+  },
+  {
+    title: "Signing in and resetting your password",
+    category: "Account",
+    status: "published",
+    by: "owner",
+    body: `## Signing in
+
+Use the email address your requests are sent from. You can sign in with your password, or ask for a sign-in link by email.
+
+## Forgot your password?
+
+1. On the sign-in page, choose to get a sign-in link by email.
+2. Open the link from the same device and browser.
+3. Once you're in, set a new password from your profile.
+
+The link works once and expires after a short time. If it has expired, ask for a new one.
+
+## Still can't sign in?
+
+Raise a request from the help center without signing in, and tell us the email address you use. We'll check your account.`,
+  },
+  {
+    title: "When a problem comes back after it was resolved",
+    category: "Troubleshooting",
+    status: "published",
+    by: "owner",
+    body: `If the same problem returns after we resolved your request, reply on that request rather than raising a new one. Your reply opens it again, and the person who fixed it sees the whole history.
+
+Tell us:
+
+- when it came back,
+- whether anything changed just before, and
+- whether it's exactly the same, or slightly different.
+
+If it's a different problem, raise a new request so it gets its own priority.`,
+  },
+  {
+    title: "Holiday support hours",
+    category: "Getting started",
+    status: "draft",
+    by: "agent",
+    body: `Draft: our support hours over the holidays. Confirm the dates with the team before publishing.
+
+- Reduced hours from December 24 to January 1.
+- Urgent requests are still answered every day.`,
+  },
+];
+
 /** Fills {customer}, {agent}, {company} and {tenant}. */
 export function fillTemplate(text, values) {
   return text.replace(

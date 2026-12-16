@@ -220,6 +220,23 @@ BEGIN
                 'Our API key is sk_live_123.');
 
         INSERT INTO authz.ids VALUES (w.key || '_support_request', v_ticket);
+
+        -- Knowledge base: a published article and an agent's draft.
+        INSERT INTO public.kb_articles (tenant_id, title, body, category, status, author_id)
+        VALUES (v_tenant, 'Resetting your password',
+                'Use **Forgot password** on the sign-in page.', 'Account', 'published',
+                authz.id(w.key || '_manager'))
+        RETURNING id INTO v_ticket;
+
+        INSERT INTO authz.ids VALUES (w.key || '_article', v_ticket);
+
+        INSERT INTO public.kb_articles (tenant_id, title, body, category, status, author_id)
+        VALUES (v_tenant, 'Upcoming price changes',
+                'Internal draft: new prices from March.', 'Billing and payments', 'draft',
+                authz.id(w.key || '_agent'))
+        RETURNING id INTO v_ticket;
+
+        INSERT INTO authz.ids VALUES (w.key || '_draft', v_ticket);
     END LOOP;
 
     -- A signed-in user who belongs to no workspace.

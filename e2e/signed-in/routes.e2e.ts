@@ -12,6 +12,7 @@ import {
 import {
   customerIdOf,
   defaultSlaPolicyId,
+  kbArticleId,
   seededTicketId,
 } from "../support/db";
 
@@ -35,6 +36,8 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
     { route: "/", path: "/" },
     { route: "/auth/confirm", path: "/auth/confirm" },
     { route: "/case-study", path: "/case-study" },
+    { route: "/privacy", path: "/privacy" },
+    { route: "/terms", path: "/terms" },
     { route: "/blocked", path: "/blocked" },
     { route: "/forgot-password", path: "/forgot-password" },
     { route: "/login", path: "/login" },
@@ -75,6 +78,12 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
       path: async () => `/${T}/customers/${await customerIdOf(CUSTOMER)}`,
     },
     { route: "/[tenantSlug]/home", path: `/${T}/home` },
+    { route: "/[tenantSlug]/kb", path: `/${T}/kb` },
+    { route: "/[tenantSlug]/kb/new", path: `/${T}/kb/new` },
+    {
+      route: "/[tenantSlug]/kb/[articleId]",
+      path: async () => `/${T}/kb/${await kbArticleId(T, "draft")}`,
+    },
     { route: "/[tenantSlug]/payment/cancel", path: `/${T}/payment/cancel` },
     { route: "/[tenantSlug]/payment/success", path: `/${T}/payment/success` },
     { route: "/[tenantSlug]/reports", path: `/${T}/reports` },
@@ -111,6 +120,11 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
     {
       route: "/[tenantSlug]/portal/help/[topic]",
       path: `/${T}/portal/help/getting-started`,
+    },
+    {
+      route: "/[tenantSlug]/portal/help/articles/[articleId]",
+      path: async () =>
+        `/${T}/portal/help/articles/${await kbArticleId(T, "published")}`,
     },
     { route: "/[tenantSlug]/portal/password", path: `/${T}/portal/password` },
     { route: "/[tenantSlug]/portal/requests", path: `/${T}/portal/requests` },

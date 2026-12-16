@@ -7,7 +7,14 @@ import {
   DEMO_EMAIL_DOMAINS,
   isDemoEmail,
 } from "../supabase/functions/_shared/demo-email-domains.ts";
-import { MAX_TENANTS, TENANTS, TICKET_PLANS, peopleFor } from "./seed-data.mjs";
+import {
+  KB_ARTICLES,
+  MAX_TENANTS,
+  TENANTS,
+  TICKET_PLANS,
+  fillTemplate,
+  peopleFor,
+} from "./seed-data.mjs";
 
 const US_ZONES = new Set([
   "America/New_York",
@@ -141,5 +148,46 @@ describe("seed data matches the e2e suite", () => {
     expect(TENANTS.find((t) => t.key === "cedar")?.name).toBe(
       "Cedar Health Group",
     );
+  });
+
+  it("gives each workspace 5-8 articles the database will accept", () => {
+    expect(KB_ARTICLES.length).toBeGreaterThanOrEqual(5);
+    expect(KB_ARTICLES.length).toBeLessThanOrEqual(8);
+    expect(KB_ARTICLES.some((a) => a.status === "draft")).toBe(true);
+    // A new workspace starts with only these categories
+    // (supabase/schemas/functions/45_kb_categories.sql), and an article's
+    // category must be one of its workspace's.
+    const defaults = [
+      "Getting started",
+      "Account",
+      "Your requests",
+      "Billing and payments",
+      "Troubleshooting",
+      "Policies",
+      "General",
+    ];
+    for (const article of KB_ARTICLES) {
+      expect(defaults).toContain(article.category);
+    }
+    expect(
+      KB_ARTICLES.filter((a) => a.status === "published").length,
+    ).toBeGreaterThanOrEqual(5);
+
+    for (const spec of TENANTS) {
+      const titles = KB_ARTICLES.map((a) =>
+        fillTemplate(a.title, { tenant: spec.name }),
+      );
+      expect(new Set(titles).size).toBe(titles.length);
+
+      for (const [i, article] of KB_ARTICLES.entries()) {
+        // The limits in supabase/schemas/tables/33_kb_articles.sql.
+        expect(titles[i].length).toBeLessThanOrEqual(160);
+        expect(article.category.length).toBeLessThanOrEqual(60);
+        expect(article.body.trim().length).toBeGreaterThan(0);
+        expect(["owner", "agent"]).toContain(article.by);
+        // Rendered with raw HTML switched off: none should be written.
+        expect(article.body).not.toMatch(/<[a-z][^>]*>/i);
+      }
+    }
   });
 });

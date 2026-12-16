@@ -78,3 +78,23 @@ export async function defaultSlaPolicyId(tenantSlug: string): Promise<string> {
 
   return data.id;
 }
+
+/** A seeded knowledge base article of the workspace, by status. */
+export async function kbArticleId(
+  tenantSlug: string,
+  status: "draft" | "published",
+): Promise<string> {
+  const { data, error } = await db
+    .from("kb_articles")
+    .select("id, tenants!inner(slug)")
+    .eq("tenants.slug", tenantSlug)
+    .eq("status", status)
+    .limit(1)
+    .single();
+
+  if (error) {
+    throw new Error(`No ${status} article on ${tenantSlug}: ${error.message}`);
+  }
+
+  return data.id;
+}

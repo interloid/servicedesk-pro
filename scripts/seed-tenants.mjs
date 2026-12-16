@@ -10,6 +10,7 @@
  *             every status, with descriptions and conversation threads
  *   Invoices  12 monthly invoices covering every status on paid plans. Free
  *             tenants get none, since nothing is ever charged.
+ *   Articles  7 knowledge base articles (6 published, 1 draft)
  *
  *   Preview (default, reads only):
  *     node --env-file=.env.local scripts/seed-tenants.mjs [--count 15]
@@ -17,6 +18,11 @@
  *   Write (every account gets DEFAULT_PASSWORD unless SEED_PASSWORD is set):
  *     node --env-file=.env.local scripts/seed-tenants.mjs \
  *       --apply --project-ref <ref> [--count 15]
+ *
+ *   Add the knowledge base articles to demo workspaces created before they
+ *   existed (only those with no articles yet):
+ *     node --env-file=.env.local scripts/seed-tenants.mjs \
+ *       --articles --project-ref <ref>
  *
  *   Remove everything this script created:
  *     node --env-file=.env.local scripts/seed-tenants.mjs \
@@ -52,6 +58,7 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import {
+  KB_ARTICLES,
   MAX_TENANTS,
   LEGACY_SLUG_PREFIX,
   LEGACY_STAFF_EMAIL_SUFFIX,
@@ -467,8 +474,106 @@ async function seedTenant(spec, tenantIndex, plans, timezones, password) {
     Number(plan.price_month) > 0
       ? await seedInvoices(tenantId, spec, plan, owner.email, slug)
       : 0;
+  const articleCount = await seedArticles(
+    tenantId,
+    spec,
+    { owner: ownerId, agent: agents[0]?.id ?? ownerId },
+    slug,
+  );
 
-  return { staff: staff.length, tickets: ticketCount, invoices: invoiceCount };
+  return {
+    staff: staff.length,
+    tickets: ticketCount,
+    invoices: invoiceCount,
+    articles: articleCount,
+  };
+}
+
+/**
+ * The knowledge base. Inserted with the service role, so the guard trigger
+ * records the author as the publisher of the published ones.
+ */
+async function seedArticles(tenantId, spec, authors, slug) {
+  const rows = KB_ARTICLES.map((article) => ({
+    tenant_id: tenantId,
+    title: fillTemplate(article.title, { tenant: spec.name }),
+    category: article.category,
+    body: fillTemplate(article.body, { tenant: spec.name }),
+    status: article.status,
+    author_id: authors[article.by],
+  }));
+
+  await must(supabase.from("kb_articles").insert(rows), `kb_articles ${slug}`);
+  return rows.length;
+}
+
+/**
+ * --articles: adds the articles to demo workspaces that already exist and have
+ * none. Only workspaces seededTenantIds recognizes as demo data are touched.
+ */
+async function backfillArticles(specs) {
+  const seedUsers = await listSeedAuthUsers();
+  const tenantIds = await seededTenantIds(
+    specs.map((spec) => spec.key),
+    seedUsers,
+  );
+  let added = 0;
+
+  for (const tenantId of tenantIds) {
+    const tenant = await must(
+      supabase.from("tenants").select("slug").eq("id", tenantId).single(),
+      "tenant slug",
+    );
+    const spec = specs.find(
+      (candidate) =>
+        candidate.key === tenant.slug ||
+        `${LEGACY_SLUG_PREFIX}${candidate.key}` === tenant.slug,
+    );
+    const existing = await must(
+      supabase
+        .from("kb_articles")
+        .select("id")
+        .eq("tenant_id", tenantId)
+        .limit(1),
+      `kb_articles ${tenant.slug}`,
+    );
+
+    if (!spec || existing.length > 0) {
+      console.log(`  --  ${tenant.slug} already has articles, left as is`);
+      continue;
+    }
+
+    const members = await must(
+      supabase
+        .from("memberships")
+        .select("user_id, role, is_primary")
+        .eq("tenant_id", tenantId)
+        .eq("status", "active"),
+      `members ${tenant.slug}`,
+    );
+    const owner =
+      members.find((m) => m.is_primary)?.user_id ??
+      members.find((m) => m.role === "tenant_admin")?.user_id;
+    const agent = members.find((m) => m.role === "agent")?.user_id ?? owner;
+
+    if (!owner) {
+      console.log(
+        `  --  ${tenant.slug} has no admin to author articles, skipped`,
+      );
+      continue;
+    }
+
+    const count = await seedArticles(
+      tenantId,
+      spec,
+      { owner, agent },
+      tenant.slug,
+    );
+    added += 1;
+    console.log(`  ok  ${tenant.slug}: ${count} articles`);
+  }
+
+  return added;
 }
 
 /** Tickets go in as one statement per tenant; the number trigger handles that. */
@@ -753,6 +858,13 @@ if (has("clean")) {
   process.exit(0);
 }
 
+if (has("articles")) {
+  requireProjectRef();
+  const added = await backfillArticles(specs);
+  console.log(`Added articles to ${added} workspace(s) in ${projectRef}.`);
+  process.exit(0);
+}
+
 const [plans, timezones, existing] = await Promise.all([
   loadPlans(),
   loadTimezones(),
@@ -796,7 +908,7 @@ for (const spec of todo) {
       password,
     );
     console.log(
-      `  ok  ${slug} (${spec.plan}, ${spec.status}): ${made.staff} staff, ${made.tickets} tickets, ${made.invoices} invoices`,
+      `  ok  ${slug} (${spec.plan}, ${spec.status}): ${made.staff} staff, ${made.tickets} tickets, ${made.invoices} invoices, ${made.articles} articles`,
     );
   } catch (error) {
     // Don't leave half a workspace behind: a re-run skips any slug that exists.

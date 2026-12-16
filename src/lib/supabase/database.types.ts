@@ -466,6 +466,82 @@ export type Database = {
         };
         Relationships: [];
       };
+      kb_articles: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          title: string;
+          body: string;
+          category: string;
+          status: string;
+          author_id: string | null;
+          updated_by: string | null;
+          published_at: string | null;
+          published_by: string | null;
+          created_at: string;
+          updated_at: string;
+          search: unknown;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          title: string;
+          body?: string;
+          category: string;
+          status?: string;
+          author_id?: string | null;
+          updated_by?: string | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          title?: string;
+          body?: string;
+          category?: string;
+          status?: string;
+          author_id?: string | null;
+          updated_by?: string | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      kb_categories: {
+        Row: {
+          created_at: string;
+          description: string;
+          id: string;
+          name: string;
+          position: number;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name: string;
+          position?: number;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name?: string;
+          position?: number;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       invoices: {
         Row: {
           amount: number;
@@ -2069,6 +2145,40 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      kb_portal_categories: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          description: string;
+          name: string;
+          position: number;
+        }[];
+      };
+      kb_portal_article: {
+        Args: { p_article_id: string; p_tenant_id: string };
+        Returns: {
+          body: string;
+          category: string;
+          id: string;
+          published_at: string | null;
+          title: string;
+          updated_at: string;
+        }[];
+      };
+      kb_portal_articles: {
+        Args: {
+          p_limit?: number;
+          p_query?: string | null;
+          p_tenant_id: string;
+        };
+        Returns: {
+          category: string;
+          id: string;
+          preview: string;
+          published_at: string | null;
+          title: string;
+          updated_at: string;
+        }[];
+      };
       ai_reserve_call: {
         Args: {
           p_action: string;
