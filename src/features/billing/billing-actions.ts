@@ -7,6 +7,7 @@ import {
   cancelSubscription,
   captureOrderPayment,
   changeTenantPlan,
+  getDemoPlanChangeResult,
   resumeUpgradeApproval,
   type AbortPlanSwitchOptions,
 } from "./services/billing.service";
@@ -242,4 +243,19 @@ export async function updatePaymentMethodAction(tenantSlug: string): Promise<{
       error: userErrorMessage(error, "Failed to update payment method"),
     };
   }
+}
+
+/** The success page's confirmation for a demo plan change (no PayPal). */
+export async function confirmDemoPlanChangeAction(tenantSlug: string): Promise<{
+  success: boolean;
+  error?: string;
+  planName?: string;
+  // Same shape as the real confirmations, which the success page reads.
+  scheduled?: boolean;
+  effectiveAt?: string | null;
+}> {
+  const result = await getDemoPlanChangeResult(tenantSlug);
+  revalidatePath(`/${tenantSlug}/account/billing`);
+  revalidatePath(`/${tenantSlug}/account/plans`);
+  return result;
 }

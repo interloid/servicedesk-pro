@@ -4,14 +4,17 @@ import { CheckCircle2, Lock, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TicketStatus } from "@/features/tickets/types/tickets.types";
 import { useMounted } from "@/hooks/use-mounted";
+import { useDateFormat } from "@/components/shared/date-format-provider";
+import type { DateFormatter } from "@/lib/datetime";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function formatDay(ms: number): string {
-  return new Date(ms).toLocaleString([], {
+/** "Dec 15, 3:04 PM", in the workspace's locale and zone. */
+function formatDay(ms: number, dates: DateFormatter): string {
+  return dates.custom(ms, {
     month: "short",
     day: "numeric",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
 }
@@ -73,9 +76,10 @@ export function TicketLifecycleBanner({
   closedAt: string | null;
   autoCloseDays: number;
 }) {
-  // Dates are in the viewer's time zone, which the server can't know: they
-  // are left out of the server render and filled in once mounted.
+  // In the workspace's zone (useDateFormat). Still filled in once mounted, as
+  // before: the server render stays free of anything time-dependent.
   const mounted = useMounted();
+  const dates = useDateFormat();
   if (status === "resolved") {
     const closesAt =
       resolvedAt && autoCloseDays > 0
@@ -90,14 +94,14 @@ export function TicketLifecycleBanner({
         <p>
           <span className="font-semibold">Resolved</span>
           {mounted && resolvedAt && (
-            <> {formatDay(new Date(resolvedAt).getTime())}</>
+            <> {formatDay(new Date(resolvedAt).getTime(), dates)}</>
           )}
           . The customer can rate the resolution or reopen it from the portal.
           {closesAt && (
             <>
               {" "}
               It closes automatically
-              {mounted ? <> on {formatDay(closesAt)}</> : null}.
+              {mounted ? <> on {formatDay(closesAt, dates)}</> : null}.
             </>
           )}
         </p>
@@ -112,7 +116,7 @@ export function TicketLifecycleBanner({
         <p>
           <span className="font-semibold">Closed</span>
           {mounted && closedAt && (
-            <> {formatDay(new Date(closedAt).getTime())}</>
+            <> {formatDay(new Date(closedAt).getTime(), dates)}</>
           )}
           . Reopen the ticket to reply.
         </p>

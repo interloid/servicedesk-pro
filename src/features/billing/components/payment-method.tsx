@@ -46,7 +46,7 @@ export function UpdatePaymentModal({
 
   const handleUpdatePayment = async () => {
     if (!tenantSlug) {
-      setError("Tenant slug is required.");
+      setError("Workspace address is required.");
       return;
     }
 

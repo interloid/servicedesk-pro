@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -589,8 +590,8 @@ export default function SlaEditor({
       {readOnly && (
         <p className="flex items-start gap-2 rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-slate-700">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          You can view this policy. Only tenant admins and managers can change
-          it.
+          You can view this policy. Only Workspace Admins and Managers can
+          change it.
         </p>
       )}
 
@@ -1735,6 +1736,7 @@ function HolidaysTable({
   onEdit?: (holiday: SlaHoliday) => void;
   onRemove?: (holiday: SlaHoliday) => void;
 }) {
+  const dates = useDateFormat();
   const sorted = [...holidays].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
@@ -1771,7 +1773,7 @@ function HolidaysTable({
                   {h.name}
                 </TableCell>
                 <TableCell className="px-4 py-2.5 text-slate-600">
-                  {formatHolidayDate(h)}
+                  {formatHolidayDate(h, dates)}
                 </TableCell>
                 <TableCell className="px-4 py-2.5">
                   <Badge

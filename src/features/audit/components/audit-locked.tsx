@@ -22,7 +22,6 @@ import { AuditLogView } from "./audit-log-view";
  */
 const SAMPLE_NOW = Date.parse("2026-10-20T12:00:00Z");
 const SAMPLE_TODAY = "2026-10-20";
-const SAMPLE_TIME_ZONE = "UTC";
 
 const sampleActor = (id: string, name: string, role: string): AuditActor => ({
   id,
@@ -32,7 +31,7 @@ const sampleActor = (id: string, name: string, role: string): AuditActor => ({
   role,
 });
 
-const ALEX = sampleActor("sample-1", "Alex Morgan", "Tenant Admin");
+const ALEX = sampleActor("sample-1", "Alex Morgan", "Workspace Admin");
 const SAM = sampleActor("sample-2", "Sam Lee", "Manager");
 const JORDAN = sampleActor("sample-3", "Jordan Ray", "Agent");
 
@@ -155,7 +154,7 @@ export function AuditLocked({
   canUpgrade,
 }: {
   plansHref: string;
-  /** Only a Tenant Admin can open Plans & pricing; a Manager is told who can. */
+  /** Only a Workspace Admin can open Plans & pricing; a Manager is told who can. */
   canUpgrade: boolean;
 }) {
   return (
@@ -164,7 +163,6 @@ export function AuditLocked({
         <AuditLogView
           data={SAMPLE_DATA}
           filters={SAMPLE_FILTERS}
-          timeZone={SAMPLE_TIME_ZONE}
           now={SAMPLE_NOW}
           today={SAMPLE_TODAY}
           earliest={addDays(SAMPLE_TODAY, -(AUDIT_RETENTION_DAYS - 1))}
@@ -189,7 +187,7 @@ export function AuditLocked({
           <p className="mt-2 text-sm leading-relaxed text-slate-500 sm:text-[15px]">
             {canUpgrade
               ? "Upgrade to Business to track sign-ins, role changes, SLA and billing changes."
-              : "Ask a Tenant Admin to upgrade to Business to view the audit log."}
+              : "Ask a Workspace Admin to upgrade to Business to view the audit log."}
           </p>
           {canUpgrade && (
             <Button

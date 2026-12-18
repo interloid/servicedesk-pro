@@ -7,8 +7,10 @@ create table if not exists public.audit_logs
     id uuid primary key
         default gen_random_uuid(),
 
+    -- Null only for platform-wide changes made in the console (plans, roles,
+    -- platform settings), which belong to no workspace; see
+    -- chk_audit_platform_tenant below.
     tenant_id uuid
-        not null
         references public.tenants(id)
         on delete cascade,
 
@@ -62,7 +64,10 @@ create table if not exists public.audit_logs
 
     created_at timestamptz
         not null
-        default now()
+        default now(),
+
+    constraint chk_audit_platform_tenant
+        check (tenant_id is not null or module = 'platform')
 );
 
 create index idx_audit_tenant

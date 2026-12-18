@@ -60,16 +60,16 @@ const FILTERS: Array<{ label: string; value: Filter }> = [
   { label: "Active", value: "active" },
   { label: "In trial", value: "trialing" },
   { label: "Past due", value: "past_due" },
-  { label: "Cancelling", value: "cancelling" },
-  { label: "Cancelled", value: "ended" },
+  { label: "Canceling", value: "cancelling" },
+  { label: "Canceled", value: "ended" },
 ];
 
 const STAGES: Record<SubscriptionStage, { label: string; tone: BadgeTone }> = {
   active: { label: "Active", tone: "green" },
   trialing: { label: "In trial", tone: "blue" },
   past_due: { label: "Past due", tone: "amber" },
-  cancelling: { label: "Cancelling", tone: "amber" },
-  cancelled: { label: "Cancelled", tone: "red" },
+  cancelling: { label: "Canceling", tone: "amber" },
+  cancelled: { label: "Canceled", tone: "red" },
   expired: { label: "Expired", tone: "muted" },
 };
 
@@ -470,14 +470,14 @@ function SubscriptionDetails({ row }: { row: PlatformSubscription }) {
               </h3>
               <div className="divide-y divide-muted">
                 <Detail
-                  label="Cancelled on"
+                  label="Canceled on"
                   value={formatDate(row.cancelledAt)}
                 />
                 <Detail
                   label={
                     row.cancelledByEmail
                       ? "Last billing change by"
-                      : "Cancelled by"
+                      : "Canceled by"
                   }
                   value={
                     row.cancelledBy
@@ -669,7 +669,7 @@ export function SubscriptionsTable({
           },
           {
             key: "cancelled",
-            header: "Cancelled",
+            header: "Canceled",
             cell: (row) =>
               row.cancelledAt || row.stage === "cancelling" ? (
                 <div className="flex flex-col">

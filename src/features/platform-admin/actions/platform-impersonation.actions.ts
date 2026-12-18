@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
 import {
   ImpersonationError,
@@ -19,6 +21,8 @@ export async function startImpersonationAction(
   input: unknown,
 ): Promise<{ success: false; message: string }> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = inputSchema.safeParse(input);
 
   if (!parsed.success) {

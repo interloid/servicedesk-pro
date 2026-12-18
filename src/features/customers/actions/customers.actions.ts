@@ -73,7 +73,7 @@ const customerAccessSchema = z.object({
   enabled: z.boolean(),
 });
 
-/** Disable or re-enable a customer's portal access. Tenant Admin only. */
+/** Disable or re-enable a customer's portal access. Workspace Admin only. */
 export async function setCustomerAccessAction(
   values: unknown,
 ): Promise<InviteCustomerResult> {

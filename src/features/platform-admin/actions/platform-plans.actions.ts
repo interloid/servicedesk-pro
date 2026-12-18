@@ -4,7 +4,10 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { MAX_PLAN_LIMIT, PLAN_LIMIT_TOO_BIG } from "../plan-limits";
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
+import { recordPlatformAudit } from "../services/platform-audit.service";
 import {
   createPlatformPlan,
   PlatformPlanError,
@@ -48,6 +51,8 @@ export async function savePlatformPlanAction(input: unknown): Promise<
     }
 > {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = planSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -69,8 +74,19 @@ export async function savePlatformPlanAction(input: unknown): Promise<
     };
   }
 
-  // audit_logs rows belong to a workspace, and a plan belongs to none.
-  console.info(`[platform] plan ${parsed.data.id} changed by ${admin.email}`);
+  // A plan belongs to no workspace: a platform-wide audit row.
+  await recordPlatformAudit(admin, {
+    tenantId: null,
+    action: "update",
+    entity: "plan",
+    entityId: parsed.data.id,
+    summary: "Updated a plan's limits and features",
+    meta: {
+      seat_limit: parsed.data.seatLimit,
+      sla_policies: parsed.data.slaPolicies,
+      features: parsed.data.features,
+    },
+  });
   revalidatePath("/", "layout");
   updateTag(PLAN_PRICES_TAG);
 
@@ -120,6 +136,8 @@ export async function createPlatformPlanAction(
   input: unknown,
 ): Promise<PlanResult> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = createPlanSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -130,8 +148,9 @@ export async function createPlatformPlanAction(
     };
   }
 
+  let planId: string;
   try {
-    await createPlatformPlan(parsed.data);
+    ({ id: planId } = await createPlatformPlan(parsed.data));
   } catch (error) {
     if (error instanceof PlatformPlanError) {
       return { success: false, message: error.message };
@@ -141,7 +160,19 @@ export async function createPlatformPlanAction(
     return { success: false, message: "Couldn't create the plan." };
   }
 
-  console.info(`[platform] plan ${parsed.data.name} created by ${admin.email}`);
+  await recordPlatformAudit(admin, {
+    tenantId: null,
+    action: "create",
+    entity: "plan",
+    entityId: planId,
+    summary: `Created the ${parsed.data.name} plan`,
+    meta: {
+      name: parsed.data.name,
+      code: parsed.data.code,
+      price: parsed.data.price,
+      seat_limit: parsed.data.seatLimit,
+    },
+  });
   revalidatePath("/", "layout");
   updateTag(PLAN_PRICES_TAG);
 
@@ -158,6 +189,8 @@ export async function setPlatformPlanActiveAction(
   input: unknown,
 ): Promise<PlanResult> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = planActiveSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -169,9 +202,14 @@ export async function setPlatformPlanActiveAction(
       parsed.data.id,
       parsed.data.isActive,
     );
-    console.info(
-      `[platform] plan ${name} ${parsed.data.isActive ? "shown" : "deprecated"} by ${admin.email}`,
-    );
+    await recordPlatformAudit(admin, {
+      tenantId: null,
+      action: "update",
+      entity: "plan",
+      entityId: parsed.data.id,
+      summary: `${parsed.data.isActive ? "Showed" : "Deprecated"} the ${name} plan`,
+      meta: { name, is_active: parsed.data.isActive },
+    });
   } catch (error) {
     if (error instanceof PlatformPlanError) {
       return { success: false, message: error.message };

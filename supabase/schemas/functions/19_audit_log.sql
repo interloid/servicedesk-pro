@@ -343,7 +343,7 @@ language sql
 immutable
 as $$
     select case p_role
-        when 'tenant_admin' then 'Tenant Admin'
+        when 'tenant_admin' then 'Workspace Admin'
         when 'manager' then 'Manager'
         when 'agent' then 'Agent'
         when 'billing_admin' then 'Billing Admin'

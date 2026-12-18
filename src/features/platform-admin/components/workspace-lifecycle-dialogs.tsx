@@ -103,7 +103,7 @@ export function WorkspaceDeleteDialog({
 
       toast.success(`${tenant.name} deleted`, {
         description:
-          "Find it under the Deleted filter on Tenants if you need to restore it.",
+          "Find it under the Deleted filter on Workspaces if you need to restore it.",
       });
       onClose();
     });
@@ -117,15 +117,15 @@ export function WorkspaceDeleteDialog({
         </DialogTitle>
         <DialogDescription>
           This is a soft delete. Its team and customers lose access within about
-          10 seconds and it leaves the tenant list. No tickets, files or audit
-          entries are removed, and you can restore it.
+          10 seconds and it leaves the workspace list. No tickets, files or
+          audit entries are removed, and you can restore it.
         </DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-col gap-3">
         {tenant.mrr > 0 && (
           <ModalNotice icon={AlertTriangle} tone="amber">
-            Its PayPal subscription is cancelled now, with no refund, and it
+            Its PayPal subscription is canceled now, with no refund, and it
             moves to the Free plan. A restored workspace has to subscribe again.
           </ModalNotice>
         )}
@@ -190,7 +190,7 @@ export function WorkspaceRestoreDialog({
 
       toast.success(`${tenant.name} restored`, {
         description:
-          "It stays blocked until you unblock it from the Tenants list.",
+          "It stays blocked until you unblock it from the Workspaces list.",
       });
       onClose();
     });
@@ -203,8 +203,8 @@ export function WorkspaceRestoreDialog({
           Restore {tenant.name}?
         </DialogTitle>
         <DialogDescription>
-          It comes back to the tenant list, still blocked. Unblock it when its
-          team should get access again.
+          It comes back to the workspace list, still blocked. Unblock it when
+          its team should get access again.
         </DialogDescription>
       </DialogHeader>
 

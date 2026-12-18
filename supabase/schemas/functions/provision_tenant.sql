@@ -65,13 +65,16 @@ BEGIN
         name,
         slug,
         status,
-        plan_id
+        plan_id,
+        time_zone
     )
     VALUES (
         p_organization_name,
         p_portal_slug,
         'active',
-        p_plan_id
+        p_plan_id,
+        -- The workspace shows dates in the zone its business hours count in.
+        (SELECT code FROM public.timezones WHERE id = p_timezone_id)
     )
     RETURNING id
     INTO v_tenant_id;

@@ -128,7 +128,7 @@ export function CustomerPicker({
             >
               {customers.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-slate-500">
-                  This tenant has no customers yet.
+                  This workspace has no customers yet.
                 </p>
               ) : filtered.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-slate-500">

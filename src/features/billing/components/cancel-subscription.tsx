@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -68,6 +69,7 @@ export function CancelSubscriptionDialog({
   billingData,
   freePlan = null,
 }: CancelSubscriptionDialogProps) {
+  const dates = useDateFormat();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [step, setStep] = useState<"confirm" | "final">("confirm");
@@ -138,11 +140,11 @@ export function CancelSubscriptionDialog({
         }
 
         if (result.scheduled) {
-          toast.success("Subscription cancelled", {
+          toast.success("Subscription canceled", {
             description: `Your ${plan.name} plan stays active until ${renewalDate}.`,
           });
         } else {
-          toast.success("Subscription cancelled", {
+          toast.success("Subscription canceled", {
             description: "You're now on the Free plan.",
           });
         }
@@ -175,7 +177,7 @@ export function CancelSubscriptionDialog({
       }
     : alreadyCancelled
       ? {
-          title: "Your subscription is already cancelled",
+          title: "Your subscription is already canceled",
           body: (
             <ModalNotice icon={CalendarClock} tone="amber">
               {endsOn ? (
@@ -200,12 +202,8 @@ export function CancelSubscriptionDialog({
             body: (
               <ModalNotice icon={CalendarClock} tone="amber">
                 You have a pending switch to {scheduledChange.planName}{" "}
-                effective{" "}
-                {new Date(scheduledChange.effectiveAt).toLocaleDateString(
-                  "en-US",
-                  { month: "long", day: "numeric", year: "numeric" },
-                )}
-                . Cancel that change first, then cancel your subscription.
+                effective {dates.dateLong(scheduledChange.effectiveAt)}. Cancel
+                that change first, then cancel your subscription.
               </ModalNotice>
             ),
           }
@@ -378,7 +376,7 @@ export function CancelSubscriptionDialog({
                                 </strong>
                               </>
                             ) : null}
-                            , so cancelling only stops the next renewal.
+                            , so canceling only stops the next renewal.
                           </span>
                         </li>
                       )}
@@ -422,7 +420,7 @@ export function CancelSubscriptionDialog({
                       <p>
                         {retention.interval === "month"
                           ? `Switch to monthly billing at $${retention.rateValue.toFixed(2)}/month from ${endsOn ?? "your renewal date"} and keep ${plan.name}. You can cancel any month.`
-                          : `Pay $${retention.rateValue.toFixed(2)} once a year for ${plan.name} from ${endsOn ?? "your renewal date"}, instead of cancelling.`}
+                          : `Pay $${retention.rateValue.toFixed(2)} once a year for ${plan.name} from ${endsOn ?? "your renewal date"}, instead of canceling.`}
                       </p>
                       <SwitchBillingIntervalButton
                         tenantSlug={tenantSlug}
@@ -447,7 +445,7 @@ export function CancelSubscriptionDialog({
                   <ModalNotice
                     icon={AlertTriangle}
                     tone="amber"
-                    title="Your subscription will be cancelled"
+                    title="Your subscription will be canceled"
                   >
                     {endsOn ? (
                       <>
@@ -469,7 +467,7 @@ export function CancelSubscriptionDialog({
                       Feedback
                     </p>
                     <p className="mt-1.5 text-sm font-semibold text-foreground">
-                      What&apos;s the reason for cancelling?
+                      What&apos;s the reason for canceling?
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Optional - your feedback helps us improve.
@@ -592,7 +590,7 @@ export function CancelSubscriptionDialog({
                 {isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Cancelling...
+                    Canceling...
                   </>
                 ) : (
                   "Cancel subscription"

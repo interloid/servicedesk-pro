@@ -94,6 +94,51 @@ export type Database = {
           },
         ];
       };
+      ai_usage_events: {
+        Row: {
+          action: string;
+          created_at: string;
+          finished_at: string | null;
+          id: string;
+          input_tokens: number;
+          model: string | null;
+          output_tokens: number;
+          provider: string | null;
+          status: string;
+          tenant_id: string;
+          ticket_id: string | null;
+          user_id: string | null;
+        };
+        Insert: {
+          action: string;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          input_tokens?: number;
+          model?: string | null;
+          output_tokens?: number;
+          provider?: string | null;
+          status?: string;
+          tenant_id: string;
+          ticket_id?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          input_tokens?: number;
+          model?: string | null;
+          output_tokens?: number;
+          provider?: string | null;
+          status?: string;
+          tenant_id?: string;
+          ticket_id?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       audit_logs: {
         Row: {
           action: Database["public"]["Enums"]["audit_action"];
@@ -106,7 +151,7 @@ export type Database = {
           meta_json: Json | null;
           module: string;
           result: string;
-          tenant_id: string;
+          tenant_id: string | null;
           user_agent: string | null;
         };
         Insert: {
@@ -120,7 +165,7 @@ export type Database = {
           meta_json?: Json | null;
           module?: string;
           result?: string;
-          tenant_id: string;
+          tenant_id?: string | null;
           user_agent?: string | null;
         };
         Update: {
@@ -134,7 +179,7 @@ export type Database = {
           meta_json?: Json | null;
           module?: string;
           result?: string;
-          tenant_id?: string;
+          tenant_id?: string | null;
           user_agent?: string | null;
         };
         Relationships: [
@@ -379,6 +424,172 @@ export type Database = {
           },
         ];
       };
+      email_inbound_events: {
+        Row: {
+          created_at: string;
+          customer_id: string | null;
+          error_category: string | null;
+          error_message: string | null;
+          id: string;
+          ignore_reason: string | null;
+          in_reply_to: string | null;
+          integration_id: string;
+          locked_at: string | null;
+          max_retries: number;
+          message_id: string | null;
+          next_attempt_at: string;
+          outcome: string | null;
+          processed_at: string | null;
+          provider: string;
+          provider_message_id: string;
+          provider_thread_id: string | null;
+          received_at: string | null;
+          recipient_email: string | null;
+          references_header: string | null;
+          retry_count: number;
+          sender_email: string | null;
+          sender_name: string | null;
+          status: string;
+          subject: string | null;
+          tenant_id: string;
+          ticket_id: string | null;
+          ticket_message_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          customer_id?: string | null;
+          error_category?: string | null;
+          error_message?: string | null;
+          id?: string;
+          ignore_reason?: string | null;
+          in_reply_to?: string | null;
+          integration_id: string;
+          locked_at?: string | null;
+          max_retries?: number;
+          message_id?: string | null;
+          next_attempt_at?: string;
+          outcome?: string | null;
+          processed_at?: string | null;
+          provider: string;
+          provider_message_id: string;
+          provider_thread_id?: string | null;
+          received_at?: string | null;
+          recipient_email?: string | null;
+          references_header?: string | null;
+          retry_count?: number;
+          sender_email?: string | null;
+          sender_name?: string | null;
+          status?: string;
+          subject?: string | null;
+          tenant_id: string;
+          ticket_id?: string | null;
+          ticket_message_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          customer_id?: string | null;
+          error_category?: string | null;
+          error_message?: string | null;
+          id?: string;
+          ignore_reason?: string | null;
+          in_reply_to?: string | null;
+          integration_id?: string;
+          locked_at?: string | null;
+          max_retries?: number;
+          message_id?: string | null;
+          next_attempt_at?: string;
+          outcome?: string | null;
+          processed_at?: string | null;
+          provider?: string;
+          provider_message_id?: string;
+          provider_thread_id?: string | null;
+          received_at?: string | null;
+          recipient_email?: string | null;
+          references_header?: string | null;
+          retry_count?: number;
+          sender_email?: string | null;
+          sender_name?: string | null;
+          status?: string;
+          subject?: string | null;
+          tenant_id?: string;
+          ticket_id?: string | null;
+          ticket_message_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "email_inbound_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      email_sync_jobs: {
+        Row: {
+          attempts: number;
+          completed_at: string | null;
+          created_at: string;
+          history_id: string | null;
+          id: string;
+          integration_id: string;
+          kind: string;
+          last_error: string | null;
+          locked_at: string | null;
+          max_attempts: number;
+          reason: string;
+          run_after: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          attempts?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          history_id?: string | null;
+          id?: string;
+          integration_id: string;
+          kind?: string;
+          last_error?: string | null;
+          locked_at?: string | null;
+          max_attempts?: number;
+          reason?: string;
+          run_after?: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          history_id?: string | null;
+          id?: string;
+          integration_id?: string;
+          kind?: string;
+          last_error?: string | null;
+          locked_at?: string | null;
+          max_attempts?: number;
+          reason?: string;
+          run_after?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "email_sync_jobs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       impersonation_sessions: {
         Row: {
           id: string;
@@ -418,6 +629,82 @@ export type Database = {
           expires_at?: string;
           ended_at?: string | null;
           end_reason?: string | null;
+        };
+        Relationships: [];
+      };
+      kb_articles: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          title: string;
+          body: string;
+          category: string;
+          status: string;
+          author_id: string | null;
+          updated_by: string | null;
+          published_at: string | null;
+          published_by: string | null;
+          created_at: string;
+          updated_at: string;
+          search: unknown;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          title: string;
+          body?: string;
+          category: string;
+          status?: string;
+          author_id?: string | null;
+          updated_by?: string | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          title?: string;
+          body?: string;
+          category?: string;
+          status?: string;
+          author_id?: string | null;
+          updated_by?: string | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      kb_categories: {
+        Row: {
+          created_at: string;
+          description: string;
+          id: string;
+          name: string;
+          position: number;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name: string;
+          position?: number;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name?: string;
+          position?: number;
+          tenant_id?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -1655,6 +1942,99 @@ export type Database = {
           },
         ];
       };
+      tenant_email_integrations: {
+        Row: {
+          access_token_encrypted: string | null;
+          auto_create_customer: boolean;
+          connected_by: string | null;
+          connected_email: string;
+          created_at: string;
+          disconnected_at: string | null;
+          enabled: boolean;
+          granted_scopes: string | null;
+          id: string;
+          last_error: string | null;
+          last_error_at: string | null;
+          last_sync_at: string | null;
+          provider: string;
+          provider_history_id: string | null;
+          receiving_email: string;
+          refresh_token_encrypted: string | null;
+          status: string;
+          sync_lease_owner: string | null;
+          sync_lease_until: string | null;
+          tenant_id: string;
+          token_expires_at: string | null;
+          updated_at: string;
+          watch_expiration: string | null;
+        };
+        Insert: {
+          access_token_encrypted?: string | null;
+          auto_create_customer?: boolean;
+          connected_by?: string | null;
+          connected_email: string;
+          created_at?: string;
+          disconnected_at?: string | null;
+          enabled?: boolean;
+          granted_scopes?: string | null;
+          id?: string;
+          last_error?: string | null;
+          last_error_at?: string | null;
+          last_sync_at?: string | null;
+          provider: string;
+          provider_history_id?: string | null;
+          receiving_email: string;
+          refresh_token_encrypted?: string | null;
+          status?: string;
+          sync_lease_owner?: string | null;
+          sync_lease_until?: string | null;
+          tenant_id: string;
+          token_expires_at?: string | null;
+          updated_at?: string;
+          watch_expiration?: string | null;
+        };
+        Update: {
+          access_token_encrypted?: string | null;
+          auto_create_customer?: boolean;
+          connected_by?: string | null;
+          connected_email?: string;
+          created_at?: string;
+          disconnected_at?: string | null;
+          enabled?: boolean;
+          granted_scopes?: string | null;
+          id?: string;
+          last_error?: string | null;
+          last_error_at?: string | null;
+          last_sync_at?: string | null;
+          provider?: string;
+          provider_history_id?: string | null;
+          receiving_email?: string;
+          refresh_token_encrypted?: string | null;
+          status?: string;
+          sync_lease_owner?: string | null;
+          sync_lease_until?: string | null;
+          tenant_id?: string;
+          token_expires_at?: string | null;
+          updated_at?: string;
+          watch_expiration?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_email_integrations_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tenant_email_integrations_connected_by_fkey";
+            columns: ["connected_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenants: {
         Row: {
           delete_reason: string | null;
@@ -1665,6 +2045,8 @@ export type Database = {
           block_source: string | null;
           blocked_at: string | null;
           branding_json: Json;
+          locale: string;
+          time_zone: string;
           created_at: string;
           id: string;
           name: string;
@@ -1682,6 +2064,8 @@ export type Database = {
           blocked_at?: string | null;
           auto_close_after_days?: number;
           branding_json?: Json;
+          locale?: string;
+          time_zone?: string;
           created_at?: string;
           id?: string;
           name: string;
@@ -1699,6 +2083,8 @@ export type Database = {
           blocked_at?: string | null;
           auto_close_after_days?: number;
           branding_json?: Json;
+          locale?: string;
+          time_zone?: string;
           created_at?: string;
           id?: string;
           name?: string;
@@ -1724,8 +2110,12 @@ export type Database = {
           body: string;
           created_at: string;
           edited_at: string | null;
+          email_in_reply_to: string | null;
+          email_message_id: string | null;
+          email_references: string | null;
           id: string;
           is_edited: boolean;
+          source: string;
           tenant_id: string;
           ticket_id: string;
           updated_at: string;
@@ -1737,8 +2127,12 @@ export type Database = {
           body: string;
           created_at?: string;
           edited_at?: string | null;
+          email_in_reply_to?: string | null;
+          email_message_id?: string | null;
+          email_references?: string | null;
           id?: string;
           is_edited?: boolean;
+          source?: string;
           tenant_id: string;
           ticket_id: string;
           updated_at?: string;
@@ -1750,8 +2144,12 @@ export type Database = {
           body?: string;
           created_at?: string;
           edited_at?: string | null;
+          email_in_reply_to?: string | null;
+          email_message_id?: string | null;
+          email_references?: string | null;
           id?: string;
           is_edited?: boolean;
+          source?: string;
           tenant_id?: string;
           ticket_id?: string;
           updated_at?: string;
@@ -1820,6 +2218,42 @@ export type Database = {
           },
         ];
       };
+      ticket_ai_triage: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision: string | null;
+          priority: Database["public"]["Enums"]["ticket_priority"];
+          reason: string;
+          tags: string[];
+          tenant_id: string;
+          ticket_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision?: string | null;
+          priority: Database["public"]["Enums"]["ticket_priority"];
+          reason?: string;
+          tags?: string[];
+          tenant_id: string;
+          ticket_id: string;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision?: string | null;
+          priority?: Database["public"]["Enums"]["ticket_priority"];
+          reason?: string;
+          tags?: string[];
+          tenant_id?: string;
+          ticket_id?: string;
+        };
+        Relationships: [];
+      };
       tickets: {
         Row: {
           assignee_user_id: string | null;
@@ -1836,6 +2270,7 @@ export type Database = {
           requester_customer_id: string;
           resolved_at: string | null;
           sla_policy_id: string | null;
+          source: string;
           status: Database["public"]["Enums"]["ticket_status"];
           subject: string;
           tenant_id: string;
@@ -1856,6 +2291,7 @@ export type Database = {
           requester_customer_id: string;
           resolved_at?: string | null;
           sla_policy_id?: string | null;
+          source?: string;
           status?: Database["public"]["Enums"]["ticket_status"];
           subject: string;
           tenant_id: string;
@@ -1876,6 +2312,7 @@ export type Database = {
           requester_customer_id?: string;
           resolved_at?: string | null;
           sla_policy_id?: string | null;
+          source?: string;
           status?: Database["public"]["Enums"]["ticket_status"];
           subject?: string;
           tenant_id?: string;
@@ -1982,6 +2419,76 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      kb_portal_categories: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          description: string;
+          name: string;
+          position: number;
+        }[];
+      };
+      kb_portal_article: {
+        Args: { p_article_id: string; p_tenant_id: string };
+        Returns: {
+          body: string;
+          category: string;
+          id: string;
+          published_at: string | null;
+          title: string;
+          updated_at: string;
+        }[];
+      };
+      kb_portal_articles: {
+        Args: {
+          p_limit?: number;
+          p_query?: string | null;
+          p_tenant_id: string;
+        };
+        Returns: {
+          category: string;
+          id: string;
+          preview: string;
+          published_at: string | null;
+          title: string;
+          updated_at: string;
+        }[];
+      };
+      ai_reserve_call: {
+        Args: {
+          p_action: string;
+          p_limit: number;
+          p_since: string;
+          p_tenant_id: string;
+          p_ticket_id: string | null;
+          p_user_id: string | null;
+        };
+        Returns: string | null;
+      };
+      email_channel_stats: {
+        Args: { p_since?: string };
+        Returns: Json;
+      };
+      email_enqueue_sync: {
+        Args: {
+          p_integration_id: string;
+          p_history_id?: string;
+          p_reason?: string;
+          p_kind?: string;
+        };
+        Returns: string | null;
+      };
+      email_advance_history: {
+        Args: { p_integration_id: string; p_history_id: string };
+        Returns: string | null;
+      };
+      email_kick_worker: {
+        Args: never;
+        Returns: number | null;
+      };
+      email_retry_inbound_event: {
+        Args: { p_tenant_id: string; p_event_id: string };
+        Returns: boolean;
+      };
       current_workspace_block: { Args: never; Returns: string | null };
       platform_analytics: { Args: { p_from: string }; Returns: Json };
       platform_db_health: { Args: never; Returns: Json };
@@ -2074,6 +2581,14 @@ export type Database = {
         Returns: number;
       };
       get_tenant_by_slug: { Args: { p_slug: string }; Returns: Json };
+      home_dashboard: {
+        Args: {
+          p_at_risk_mins?: number;
+          p_include_insights?: boolean;
+          p_my_limit?: number;
+        };
+        Returns: Json;
+      };
       is_active_membership: { Args: never; Returns: boolean };
       portal_complete_onboarding: {
         Args: { p_tenant_slug: string; p_user_id: string };

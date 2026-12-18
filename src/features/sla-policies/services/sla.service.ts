@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  getActorOrNull,
   getCallerRole,
   getTenantPlanRecord,
 } from "@/features/team/services/team.service";
@@ -90,13 +91,31 @@ function dbError(
  */
 export async function canManageSla(): Promise<boolean> {
   const role = await getCallerRole();
-  return role === "Tenant Admin" || role === "Manager";
+  return role === "Workspace Admin" || role === "Manager";
 }
 
-async function assertCanManageSla(): Promise<void> {
-  if (!(await canManageSla())) {
-    throw new Error("Only tenant admins and managers can change SLA settings.");
+/**
+ * The workspace an SLA write may touch: the caller's own, by their live
+ * membership, and only when they may manage SLA settings. The slug comes from
+ * the URL, so it is checked against the caller rather than trusted; RLS would
+ * refuse a write to another workspace anyway, but this refuses it first.
+ */
+async function requireSlaTenant(tenant: string): Promise<string> {
+  const actor = await getActorOrNull();
+
+  if (actor?.role !== "Workspace Admin" && actor?.role !== "Manager") {
+    throw new Error(
+      "Only Workspace Admins and Managers can change SLA settings.",
+    );
   }
+
+  const tenantId = await getTenantIdBySlug(tenant);
+
+  if (!tenantId || tenantId !== actor.tenantId) {
+    throw new Error("Workspace not found.");
+  }
+
+  return tenantId;
 }
 
 /**
@@ -628,10 +647,8 @@ export async function updateBusinessHoursSchedule(
   id: string,
   schedule: BusinessHoursSchedule,
 ): Promise<BusinessHoursOption> {
-  await assertCanManageSla();
+  const tenantId = await requireSlaTenant(tenant);
   const supabase = await createSupabaseServerClient();
-  const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
 
   // No lock once the calendar has timed tickets: the
   // business_hours_retime_sla_events trigger re-lays running clocks on the
@@ -669,10 +686,8 @@ export async function updateBusinessHoursHolidays(
   id: string,
   change: (current: SlaHoliday[]) => SlaHoliday[],
 ): Promise<BusinessHoursOption> {
-  await assertCanManageSla();
+  const tenantId = await requireSlaTenant(tenant);
   const supabase = await createSupabaseServerClient();
-  const tenantId = await getTenantIdBySlug(tenant);
-  if (!tenantId) throw new Error("Tenant not found.");
 
   // Running clocks are re-timed by the retime trigger, as for the hours.
   const row = await loadBusinessHoursRow(supabase, tenantId, id);
@@ -1075,11 +1090,8 @@ async function rollBack(what: string, undo: () => Promise<unknown>) {
 }
 
 export async function createSlaPolicy(tenant: string, dto: CreateSlaPolicyDto) {
-  await assertCanManageSla();
+  const tenantId = await requireSlaTenant(tenant);
   const supabase = await createSupabaseServerClient();
-  const tenantId = await getTenantIdBySlug(tenant);
-
-  if (!tenantId) throw new Error("Tenant not found.");
 
   // The plan's cap, enforced here and not only by the list's button.
   const [quota, used] = await Promise.all([
@@ -1171,11 +1183,8 @@ export async function updateSlaPolicy(
   policyId: string,
   dto: UpdateSlaPolicyDto,
 ) {
-  await assertCanManageSla();
+  const tenantId = await requireSlaTenant(tenant);
   const supabase = await createSupabaseServerClient();
-  const tenantId = await getTenantIdBySlug(tenant);
-
-  if (!tenantId) throw new Error("Tenant not found.");
 
   // The whole row, kept so a failed later step can put it back.
   const { data: current, error: readError } = await supabase

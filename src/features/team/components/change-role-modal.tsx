@@ -49,7 +49,7 @@ interface ChangeRoleModalProps {
   onConfirm: (member: TeamMember, role: TeamRoleOption) => void;
   /**
    * Set only when the caller owns the workspace. Offers "Mark as primary"
-   * while Tenant Admin is the chosen role, which hands ownership over.
+   * while Workspace Admin is the chosen role, which hands ownership over.
    */
   onMakePrimary?: (member: TeamMember) => void;
 }
@@ -135,11 +135,11 @@ function ChangeRoleFields({
   // Second step of "Mark as primary": the footer asks before handing over.
   const [confirmingPrimary, setConfirmingPrimary] = React.useState(primaryOnly);
   const changed = role !== null && role.id !== member.roleId;
-  // Only an active member can own the workspace, and only as a Tenant Admin.
+  // Only an active member can own the workspace, and only as a Workspace Admin.
   const canMakePrimary =
     onMakePrimary !== undefined &&
     member.status === "Active" &&
-    (role?.base ?? member.role) === "Tenant Admin";
+    (role?.base ?? member.role) === "Workspace Admin";
   const who = member.name || member.email;
 
   if (primaryOnly || confirmingPrimary) {
@@ -158,16 +158,16 @@ function ChangeRoleFields({
           title="What happens next"
         >
           <ul className="flex list-disc flex-col gap-1 pl-4 text-xs leading-normal">
-            {member.role !== "Tenant Admin" && (
-              <li>{who} will become a Tenant Admin.</li>
+            {member.role !== "Workspace Admin" && (
+              <li>{who} will become a Workspace Admin.</li>
             )}
             <li>
               {who} will own the workspace. Nobody else can change, disable or
               remove them.
             </li>
             <li>
-              You stay a Tenant Admin, but other admins will be able to change
-              your role or remove you.
+              You stay a Workspace Admin, but other admins will be able to
+              change your role or remove you.
             </li>
             <li>Only {who} can move ownership again.</li>
           </ul>

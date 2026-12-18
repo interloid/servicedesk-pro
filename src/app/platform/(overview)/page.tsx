@@ -7,7 +7,7 @@ import { getPlatformOverview } from "@/features/platform-admin/services/platform
 
 export const metadata: Metadata = {
   title: "Platform overview",
-  description: "Platform-wide metrics, revenue, and tenant health.",
+  description: "Platform-wide metrics, revenue, and workspace health.",
   robots: { index: false, follow: false },
 };
 

@@ -75,7 +75,7 @@ type AccessAction = {
 };
 
 /**
- * The "…" menu for one customer's portal access, for Tenant Admins. Shown on
+ * The "…" menu for one customer's portal access, for Workspace Admins. Shown on
  * the Customers list and on the customer's own page.
  *
  * - Not invited: Invite to portal, Disable access (blocks self sign-up)

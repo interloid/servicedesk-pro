@@ -24,6 +24,28 @@ const serverEnvSchema = z.object({
   CHATBOT_MODEL: optional(z.string()),
   OLLAMA_BASE_URL: optional(z.url()),
   OLLAMA_MODEL: optional(z.string()),
+  // Email-to-ticket (Settings -> Channels). The Gmail connection is offered
+  // only when all of these are set; see docs/email-to-ticket.md.
+  GOOGLE_CLIENT_ID: optional(z.string()),
+  GOOGLE_CLIENT_SECRET: optional(z.string()),
+  // https://<app>/api/integrations/gmail/callback, registered on the client.
+  GOOGLE_REDIRECT_URI: optional(z.url()),
+  // projects/<project>/topics/<topic>
+  GOOGLE_PUBSUB_TOPIC: optional(
+    z.string().regex(/^projects\/[^/]+\/topics\/[^/]+$/),
+  ),
+  // 32 bytes, base64 (openssl rand -base64 32). Same value as the Edge Functions'.
+  EMAIL_ENCRYPTION_KEY: optional(z.string()),
+  // Public demo sites only (see src/lib/demo-mode.ts). Refuses platform
+  // console writes and changes to seeded accounts. Never set in production.
+  DEMO_MODE: z
+    .enum(["true", "false", ""])
+    .optional()
+    .transform((value) => value === "true"),
+  // Hours between demo data resets (1-24), shown as a countdown in the demo
+  // banner. npm run demo:enable needs it, with DEMO_MODE=true, to schedule
+  // the reset; without both, nothing is ever reset.
+  DEMO_RESET_HOURS: optional(z.string().regex(/^\s*\d+\s*$/)),
 });
 
 const parsed = serverEnvSchema.safeParse(process.env);

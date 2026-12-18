@@ -15,7 +15,8 @@
 --
 -- This SECURITY DEFINER function is the narrow exception. It is the ONLY way an
 -- unauthenticated caller learns anything about a tenant, so it returns exactly the
--- public-facing branding fields and nothing else — no id is given out unless the
+-- public-facing branding fields (plus the locale and time zone the portal writes
+-- dates in) and nothing else — no id is given out unless the
 -- slug matches, and the caller never sees email addresses, subscription state,
 -- seats or any other row.
 --
@@ -41,6 +42,9 @@ as $$
             'text_color',      t.branding_json ->> 'text_color',
             'background_color', t.branding_json ->> 'background_color',
             'logo_url',      t.branding_json ->> 'logo_url',
+            -- How the portal writes dates, the same as the staff app.
+            'locale',        t.locale,
+            'time_zone',     t.time_zone,
             -- Read only when it is a real JSON boolean, so a hand-edited value
             -- can't make the cast fail and take the whole lookup down with it.
             -- Missing means shown, the branding editor's default.

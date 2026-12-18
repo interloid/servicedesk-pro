@@ -1,7 +1,8 @@
 import { MembershipRole } from "@/types/team-members";
+import { NO_DATE, type DateFormatter } from "@/lib/datetime";
 
 export const TEAM_ROLE_VALUES = [
-  "Tenant Admin",
+  "Workspace Admin",
   "Manager",
   "Agent",
   "Billing Admin",
@@ -10,14 +11,14 @@ export const TEAM_ROLE_VALUES = [
 export type TeamRole = (typeof TEAM_ROLE_VALUES)[number];
 
 export const TEAM_ROLE_ORDER: Record<TeamRole, number> = {
-  "Tenant Admin": 0,
+  "Workspace Admin": 0,
   Manager: 1,
   Agent: 2,
   "Billing Admin": 3,
 };
 
 export const TEAM_ROLE_DESCRIPTIONS: Record<TeamRole, string> = {
-  "Tenant Admin":
+  "Workspace Admin":
     "Has full control over the workspace, including team management, settings, billing, and subscriptions.",
   Manager:
     "Manages tickets and team members, assigns work, and oversees day-to-day support operations.",
@@ -33,7 +34,7 @@ export const TEAM_ROLE_DESCRIPTIONS: Record<TeamRole, string> = {
  * the row version has to survive next to a select at narrow widths.
  */
 export const TEAM_ROLE_SUMMARIES: Record<TeamRole, string> = {
-  "Tenant Admin": "Full workspace access",
+  "Workspace Admin": "Full workspace access",
   Manager: "Manages tickets and team",
   Agent: "Handles assigned tickets",
   "Billing Admin": "Manages billing and invoices",
@@ -64,7 +65,7 @@ export const TEAM_PERMISSION_MATRIX: Record<
   TeamRole,
   Record<TeamPermissionArea, string>
 > = {
-  "Tenant Admin": {
+  "Workspace Admin": {
     tickets: "Full",
     billing: "Full",
     team: "Full",
@@ -73,7 +74,7 @@ export const TEAM_PERMISSION_MATRIX: Record<
   Manager: {
     tickets: "Full",
     billing: "None",
-    // Everything a Tenant Admin can do to the team, except touch the admins.
+    // Everything a Workspace Admin can do to the team, except touch the admins.
     team: "Full",
     settings: "Edit",
   },
@@ -111,12 +112,12 @@ export const TEAM_ACTION_PERMISSIONS: Record<
   TeamActionKey,
   { rowRole: string; writeRoles: TeamRole[] }
 > = {
-  invite: { rowRole: "All", writeRoles: ["Tenant Admin", "Manager"] },
-  resend: { rowRole: "All", writeRoles: ["Tenant Admin", "Manager"] },
-  revoke: { rowRole: "All", writeRoles: ["Tenant Admin", "Manager"] },
-  role: { rowRole: "All", writeRoles: ["Tenant Admin", "Manager"] },
-  status: { rowRole: "All", writeRoles: ["Tenant Admin", "Manager"] },
-  remove: { rowRole: "All", writeRoles: ["Tenant Admin", "Manager"] },
+  invite: { rowRole: "All", writeRoles: ["Workspace Admin", "Manager"] },
+  resend: { rowRole: "All", writeRoles: ["Workspace Admin", "Manager"] },
+  revoke: { rowRole: "All", writeRoles: ["Workspace Admin", "Manager"] },
+  role: { rowRole: "All", writeRoles: ["Workspace Admin", "Manager"] },
+  status: { rowRole: "All", writeRoles: ["Workspace Admin", "Manager"] },
+  remove: { rowRole: "All", writeRoles: ["Workspace Admin", "Manager"] },
 };
 
 export function canPerformTeamAction(
@@ -127,14 +128,14 @@ export function canPerformTeamAction(
 }
 
 /**
- * Roles only a Tenant Admin may hand out or touch. A Manager can invite and
- * edit the team, but granting Tenant Admin or Billing Admin -- to someone else
+ * Roles only a Workspace Admin may hand out or touch. A Manager can invite and
+ * edit the team, but granting Workspace Admin or Billing Admin -- to someone else
  * or to a second address of their own -- would be a way to promote
  * themselves, and editing an admin would let them demote the people above
  * them.
  */
 export const ADMIN_ONLY_ROLES: readonly TeamRole[] = [
-  "Tenant Admin",
+  "Workspace Admin",
   "Billing Admin",
 ];
 
@@ -168,7 +169,7 @@ export function roleOptionDescription(option: TeamRoleOption): string {
 
 /** The roles `caller` may give someone, by invite or by a role change. */
 export function assignableRoles(caller: TeamRole | null): TeamRole[] {
-  if (caller === "Tenant Admin") {
+  if (caller === "Workspace Admin") {
     return [...TEAM_ROLE_VALUES];
   }
 
@@ -184,7 +185,7 @@ export function canEditMemberWithRole(
   caller: TeamRole | null,
   target: TeamRole,
 ): boolean {
-  if (caller === "Tenant Admin") {
+  if (caller === "Workspace Admin") {
     return true;
   }
 
@@ -264,30 +265,13 @@ export function countByStatus(members: TeamMember[]): TeamStatusCounts {
   return counts;
 }
 
-/**
- * "12 Mar 2026" for the Joined column.
- *
- * Pinned to en-GB and UTC on purpose: the table is server-rendered and then
- * hydrated, and a locale- or zone-dependent string would differ between the
- * two and trip a hydration mismatch.
- */
-export function formatAbsoluteDate(iso: string | null): string | null {
-  if (!iso) {
-    return null;
-  }
-
-  const parsed = Date.parse(iso);
-
-  if (Number.isNaN(parsed)) {
-    return null;
-  }
-
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parsed);
+/** "Mar 12, 2026" for the Joined column, in the workspace's locale and zone. */
+export function formatAbsoluteDate(
+  iso: string | null,
+  dates: DateFormatter,
+): string | null {
+  const text = dates.date(iso);
+  return text === NO_DATE ? null : text;
 }
 
 export type TenantPlanRow = {
@@ -320,7 +304,7 @@ export const CURRENT_SUBSCRIPTION_STATUSES = [
  * The roles that make up a workspace's team: shown on the roster, counted as
  * seats, and editable from the Team page. `platform_admin` is deliberately
  * left out -- it is our account, not the customer's, so it must not use one of
- * their seats or be demotable/removable by their Tenant Admin (it used to show
+ * their seats or be demotable/removable by their Workspace Admin (it used to show
  * up labelled "Agent"). The seat trigger in the database uses the same list.
  */
 export const STAFF_ROLES = [

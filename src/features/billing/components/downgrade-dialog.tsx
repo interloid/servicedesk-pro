@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -56,6 +57,7 @@ export function DowngradeDialog({
   renewalDate,
   scheduledToPlan,
 }: DowngradeDialogProps) {
+  const dates = useDateFormat();
   const router = useRouter();
   const [isTransitionPending, startTransition] = useTransition();
   const { redirecting, redirect } = usePaymentRedirect();
@@ -142,11 +144,7 @@ export function DowngradeDialog({
 
         if (res.scheduled) {
           const when = res.effectiveAt
-            ? new Date(res.effectiveAt).toLocaleDateString(undefined, {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })
+            ? dates.date(res.effectiveAt)
             : (renewalDate ?? "the end of your billing period");
 
           toast.success(`Downgrade to ${targetPlan.name} scheduled`, {

@@ -22,7 +22,7 @@ export default async function ReportsPage({
   params,
   searchParams,
 }: ReportsPageProps) {
-  // Gate on the server, before anything is read. Tenant Admins, Managers and
+  // Gate on the server, before anything is read. Workspace Admins, Managers and
   // Agents all see the same workspace-wide report.
   // The actor's tenant also scopes the data below, so the gate and the figures
   // always name the same tenant.
@@ -30,7 +30,7 @@ export default async function ReportsPage({
 
   if (
     !actor ||
-    (actor.role !== "Tenant Admin" &&
+    (actor.role !== "Workspace Admin" &&
       actor.role !== "Manager" &&
       actor.role !== "Agent")
   ) {
@@ -45,7 +45,7 @@ export default async function ReportsPage({
       <main className="h-full w-full">
         <ReportsLocked
           tenantSlug={tenantSlug}
-          canUpgrade={actor.role === "Tenant Admin"}
+          canUpgrade={actor.role === "Workspace Admin"}
         />
       </main>
     );

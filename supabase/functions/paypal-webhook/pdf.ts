@@ -1,4 +1,9 @@
 import type { PlatformBrand } from "../_shared/platform-brand.ts";
+import {
+  DEFAULT_WORKSPACE_DATES,
+  formatWorkspaceDate,
+  type WorkspaceDates,
+} from "../_shared/workspace-dates.ts";
 import { PDFDocument, rgb, StandardFonts } from "npm:pdf-lib";
 
 interface Invoice {
@@ -138,6 +143,7 @@ export async function generateInvoicePdf(
   rawInvoice: Invoice,
   rawSubscription: Subscription,
   rawBrand: PlatformBrand,
+  dates: WorkspaceDates = DEFAULT_WORKSPACE_DATES,
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
 
@@ -179,17 +185,7 @@ export async function generateInvoicePdf(
   const formatDate = (value?: string) => {
     if (!value) return "-";
 
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return value.substring(0, 10);
-    }
-
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }).format(date);
+    return formatWorkspaceDate(value, dates);
   };
 
   const currency = invoice.currency || "USD";

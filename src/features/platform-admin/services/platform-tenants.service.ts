@@ -4,6 +4,7 @@ import {
   createAuditedAdminClient,
   createSupabaseAdminClient,
 } from "@/lib/supabase/admin";
+import { recordPlatformAudit } from "./platform-audit.service";
 import type { Json } from "@/lib/supabase/database.types";
 
 /**
@@ -45,11 +46,8 @@ async function loadTenant(tenantId: string): Promise<TenantRow> {
   return data as TenantRow;
 }
 
-/**
- * One row in the workspace's own audit log. actor_id must be a users row,
- * which a platform operator may not have; the email in meta names them.
- */
-async function recordPlatformAudit(
+/** One row in the workspace's own audit log, filed under Platform admin. */
+function recordTenantAudit(
   actor: PlatformActor,
   entry: {
     tenantId: string;
@@ -58,32 +56,11 @@ async function recordPlatformAudit(
     meta?: Record<string, Json>;
   },
 ): Promise<void> {
-  const db = createSupabaseAdminClient();
-  const { data: actorRow } = await db
-    .from("users")
-    .select("id")
-    .eq("id", actor.id)
-    .maybeSingle();
-
-  const { error } = await db.from("audit_logs").insert({
-    tenant_id: entry.tenantId,
-    actor_id: actorRow?.id ?? null,
-    action: entry.action,
+  return recordPlatformAudit(actor, {
+    ...entry,
     entity: "workspace",
-    entity_id: entry.tenantId,
-    // Done from the platform console: filed under Platform admin.
-    module: "platform",
-    meta_json: {
-      summary: entry.summary,
-      platform_admin_email: actor.email,
-      ...entry.meta,
-    },
+    entityId: entry.tenantId,
   });
-
-  // The change itself has happened; a missing record must still be visible.
-  if (error) {
-    console.error("[platform] audit entry failed:", error.message, entry);
-  }
 }
 
 /** Cancels the workspace's PayPal agreement and drops it to Free. */
@@ -162,7 +139,7 @@ export async function softDeleteWorkspace(
     throw new PlatformTenantError("That workspace is already deleted.");
   }
 
-  await recordPlatformAudit(actor, {
+  await recordTenantAudit(actor, {
     tenantId: tenant.id,
     action: "delete",
     summary: `Platform admin (${actor.email}) deleted the workspace`,
@@ -202,7 +179,7 @@ export async function restoreWorkspace(
     throw new PlatformTenantError("That workspace isn't deleted.");
   }
 
-  await recordPlatformAudit(actor, {
+  await recordTenantAudit(actor, {
     tenantId: tenant.id,
     action: "update",
     summary: `Platform admin (${actor.email}) restored the deleted workspace; it stays blocked until activated`,
@@ -232,7 +209,7 @@ export async function extendWorkspaceTrial(
 
   const endsAt = String(data);
 
-  await recordPlatformAudit(actor, {
+  await recordTenantAudit(actor, {
     tenantId: tenant.id,
     action: "update",
     summary: `Platform admin (${actor.email}) extended the trial by ${input.days} day${input.days === 1 ? "" : "s"}`,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import {
   Suspense,
   useTransition,
@@ -42,8 +43,10 @@ import {
   Search,
   BrushCleaning,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleCheck,
   Columns,
   Flag,
@@ -81,6 +84,13 @@ import { TicketsEmptyState } from "./ticket-empty";
 import { useRealtimeTicketsRefresh } from "@/hooks/use-realtime-tickets-refresh";
 import { LiveSla, computeLiveSla } from "../lib/sla";
 import { TICKET_PAGE_SIZES } from "../lib/list";
+import {
+  isDefaultTicketSort,
+  nextTicketSort,
+  parseTicketSort,
+  type TicketSortKey,
+} from "../lib/sort";
+import { formatRelativeTime } from "@/lib/format";
 import type { SavedViewTab } from "@/features/saved-view/filters";
 import { TicketViewTabs, TicketViewTabsSkeleton } from "./ticket-view-tabs";
 import { useNow } from "@/hooks/use-now";
@@ -119,7 +129,14 @@ const PILL =
   "h-6 gap-1.5 rounded-md border-none px-2 text-xs font-semibold ring-1 ring-inset";
 
 type ColumnKey =
-  "id" | "subject" | "requester" | "priority" | "assignee" | "status" | "sla";
+  | "id"
+  | "subject"
+  | "requester"
+  | "priority"
+  | "assignee"
+  | "status"
+  | "updated"
+  | "sla";
 
 const TONE = {
   red: "bg-red-50 text-red-700 ring-red-600/15 dark:bg-red-950/60 dark:text-red-300",
@@ -160,6 +177,28 @@ const SLA_PILL: Record<LiveSla["type"], { pill: string; dot: string }> = {
 };
 
 /**
+ * "5 minutes ago", in its own component so the minute tick re-renders this
+ * cell and not the whole table. The exact time is in the tooltip, in the
+ * workspace's locale and zone.
+ */
+function UpdatedAt({ iso }: { iso: string | undefined }) {
+  const now = useNow(60_000);
+  const dates = useDateFormat();
+  if (!iso) return <span className="text-slate-400">-</span>;
+  return (
+    <time
+      dateTime={iso}
+      title={dates.dateTime(iso)}
+      // Read from the clock, which differs between server render and browser.
+      suppressHydrationWarning
+      className="truncate whitespace-nowrap text-slate-500 tabular-nums"
+    >
+      {formatRelativeTime(iso, now)}
+    </time>
+  );
+}
+
+/**
  * The SLA badge, in its own component so the 30-second tick re-renders this
  * cell and not the whole table. The "Resumes …" opening is in the viewer's
  * time zone, so it is only shown once mounted.
@@ -167,7 +206,8 @@ const SLA_PILL: Record<LiveSla["type"], { pill: string; dot: string }> = {
 function SlaBadge({ ticket }: { ticket: Ticket }) {
   const now = useNow(30_000);
   const mounted = useMounted();
-  const live = computeLiveSla(ticket, now);
+  const dates = useDateFormat();
+  const live = computeLiveSla(ticket, now, dates);
   if (live.text === NO_SLA_TEXT || !live.text) {
     return <span className="text-slate-400">{NO_SLA_TEXT}</span>;
   }
@@ -257,6 +297,7 @@ export default function TicketsTable({
     priority: true,
     assignee: true,
     status: true,
+    updated: true,
     sla: true,
   });
 
@@ -444,24 +485,69 @@ export default function TicketsTable({
   const openViewTab = (tab: SavedViewTab) =>
     updateQueryParam("view", tab.isAll ? "all" : tab.id);
 
-  // Same defaults as the page: subject A→Z.
-  const currentSort = searchParams.get("sort") || "subject";
-  const currentSortOrder =
-    searchParams.get("sortOrder") ||
-    (currentSort === "subject" ? "asc" : "desc");
+  // The page's parser, so header arrows match the rows: nearest SLA deadline
+  // first unless the URL says otherwise.
+  const sort = parseTicketSort(
+    searchParams.get("sort"),
+    searchParams.get("sortOrder"),
+  );
 
-  const handleSortToggle = () => {
+  const handleSort = (key: TicketSortKey) => {
+    const next = nextTicketSort(sort, key);
     const params = new URLSearchParams(searchParams.toString());
-    if (currentSort === "subject") {
-      params.set("sortOrder", currentSortOrder === "asc" ? "desc" : "asc");
+    // The default order keeps a clean URL.
+    if (isDefaultTicketSort(next)) {
+      params.delete("sort");
+      params.delete("sortOrder");
     } else {
-      params.set("sort", "subject");
-      params.set("sortOrder", "asc");
+      params.set("sort", next.key);
+      params.set("sortOrder", next.direction);
     }
     params.delete("page");
+    const query = params.toString();
     startTransition(() => {
-      router.push(`${pathname}?${params.toString()}`);
+      router.push(query ? `${pathname}?${query}` : pathname);
     });
+  };
+
+  /** A header that sorts the queue; the active one shows its direction. */
+  const sortHead = (
+    key: TicketSortKey,
+    label: string,
+    className: string,
+    align: "left" | "right" = "left",
+  ) => {
+    const active = sort.key === key;
+    return (
+      <TableHead
+        className={cn(TH, className)}
+        aria-sort={
+          active
+            ? sort.direction === "asc"
+              ? "ascending"
+              : "descending"
+            : undefined
+        }
+      >
+        <button
+          type="button"
+          onClick={() => handleSort(key)}
+          className={cn(
+            "inline-flex max-w-full cursor-pointer items-center gap-1 font-semibold uppercase transition-colors select-none hover:text-foreground",
+            align === "right" && "w-full justify-end",
+            active ? "text-foreground" : "text-slate-500",
+          )}
+        >
+          <span className="truncate">{label}</span>
+          {active &&
+            (sort.direction === "asc" ? (
+              <ChevronUp className="size-3 shrink-0" aria-hidden />
+            ) : (
+              <ChevronDown className="size-3 shrink-0" aria-hidden />
+            ))}
+        </button>
+      </TableHead>
+    );
   };
 
   // As the page clamps them, so the pager names the page actually loaded.
@@ -495,6 +581,7 @@ export default function TicketsTable({
       "priority",
       "assignee",
       "status",
+      "updated",
       "sla",
     ] as ColumnKey[]
   ).find((c) => visibleColumns[c]);
@@ -532,7 +619,7 @@ export default function TicketsTable({
             <p className="max-w-2xl text-sm leading-relaxed text-slate-500 tabular-nums sm:text-[15px]">
               {totalCount} total tickets ·{" "}
               <span className="font-medium text-slate-700 dark:text-slate-300">
-                Tenant: {tenant}
+                Workspace: {tenant}
               </span>
             </p>
           </div>
@@ -595,6 +682,13 @@ export default function TicketsTable({
                   className="py-2 px-2.5"
                 >
                   Status
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns?.updated}
+                  onCheckedChange={() => toggleColumn("updated")}
+                  className="py-2 px-2.5"
+                >
+                  Updated
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={visibleColumns?.sla}
@@ -876,10 +970,10 @@ export default function TicketsTable({
             ) : (
               /* Fixed layout with set column widths, so the subject takes what
                  is left and ends in "…" rather than pushing the table wider
-                 than the card. Below 832px (phones, tablets) it scrolls sideways,
+                 than the card. Below 944px (phones, tablets) it scrolls sideways,
                  which keeps about 13rem for the subject instead of a few letters. */
               <div className="@container overflow-x-auto">
-                <Table className="min-w-208 table-fixed">
+                <Table className="min-w-236 table-fixed">
                   <TableHeader className="bg-slate-50/80 dark:bg-muted/40 [&_tr]:border-b-0">
                     <TableRow className="shadow-[inset_0_-1px_0_var(--border)] hover:bg-transparent">
                       <TableHead className="h-10 w-11 px-3 text-center align-middle">
@@ -897,22 +991,8 @@ export default function TicketsTable({
                         <TableHead className={cn(TH, "w-18")}>TICKET</TableHead>
                       )}
 
-                      {visibleColumns?.subject && (
-                        <TableHead className={TH}>
-                          <button
-                            type="button"
-                            onClick={handleSortToggle}
-                            className="inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-500 uppercase transition-colors select-none hover:text-foreground"
-                          >
-                            <span>SUBJECT</span>
-                            {currentSort === "subject" && (
-                              <span aria-hidden>
-                                {currentSortOrder === "asc" ? "↑" : "↓"}
-                              </span>
-                            )}
-                          </button>
-                        </TableHead>
-                      )}
+                      {visibleColumns?.subject &&
+                        sortHead("subject", "SUBJECT", "")}
 
                       {visibleColumns?.requester && (
                         <TableHead
@@ -922,11 +1002,8 @@ export default function TicketsTable({
                         </TableHead>
                       )}
 
-                      {visibleColumns?.priority && (
-                        <TableHead className={cn(TH, "w-26")}>
-                          PRIORITY
-                        </TableHead>
-                      )}
+                      {visibleColumns?.priority &&
+                        sortHead("priority", "PRIORITY", "w-26")}
 
                       {visibleColumns?.assignee && (
                         <TableHead
@@ -940,13 +1017,16 @@ export default function TicketsTable({
                         <TableHead className={cn(TH, "w-28")}>STATUS</TableHead>
                       )}
 
-                      {visibleColumns?.sla && (
-                        <TableHead
-                          className={cn(TH, "w-36 @6xl:w-40 text-right")}
-                        >
-                          SLA
-                        </TableHead>
-                      )}
+                      {visibleColumns?.updated &&
+                        sortHead("updated_at", "UPDATED", "w-28")}
+
+                      {visibleColumns?.sla &&
+                        sortHead(
+                          "sla_due",
+                          "SLA DUE",
+                          "w-36 @6xl:w-40 text-right",
+                          "right",
+                        )}
                     </TableRow>
                   </TableHeader>
 
@@ -1139,6 +1219,16 @@ export default function TicketsTable({
                                 "status",
                                 "inline-flex py-1",
                                 getStatusBadge(ticket.status),
+                              )}
+                            </TableCell>
+                          )}
+
+                          {visibleColumns?.updated && (
+                            <TableCell className="px-3 py-3 align-middle text-xs">
+                              {cell(
+                                "updated",
+                                "block truncate py-1",
+                                <UpdatedAt iso={ticket.updated_at} />,
                               )}
                             </TableCell>
                           )}

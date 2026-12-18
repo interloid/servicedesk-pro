@@ -7,13 +7,15 @@ import { Menu, X } from "lucide-react";
 import { usePlatformBrand } from "@/components/shared/platform-brand";
 import { APP_ROUTES } from "@/lib/routes";
 
-// Every item scrolls to a section on the landing page (src/app/page.tsx).
+// Sections of the landing page (src/app/page.tsx), root-relative so they work
+// from the other marketing pages too, plus the case study.
 const NAV = [
-  { href: "#features", label: "Features" },
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#security", label: "Security" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
+  { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#security", label: "Security" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: APP_ROUTES.CASE_STUDY, label: "Case study" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function SiteHeader() {

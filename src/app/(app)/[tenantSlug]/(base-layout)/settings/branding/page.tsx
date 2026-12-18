@@ -40,7 +40,7 @@ export default async function BrandingPage({
       <BrandingLocked
         tenantSlug={tenantSlug}
         portalOrigin={origin}
-        canUpgrade={actor.role === "Tenant Admin"}
+        canUpgrade={actor.role === "Workspace Admin"}
       />
     );
   }

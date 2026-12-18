@@ -104,12 +104,26 @@ function TrendTooltip({ active, payload }: TrendTooltipProps) {
   );
 }
 
+export type TrendChartKind = "bar" | "area";
+
 interface TicketPerformanceCardProps {
   data: ReportsData;
+  /** Controlled chart kind; left out, the card keeps its own. */
+  kind?: TrendChartKind;
+  onKindChange?: (kind: TrendChartKind) => void;
 }
 
-export function TicketPerformanceCard({ data }: TicketPerformanceCardProps) {
-  const [kind, setKind] = React.useState<"bar" | "area">("bar");
+export function TicketPerformanceCard({
+  data,
+  kind: kindProp,
+  onKindChange,
+}: TicketPerformanceCardProps) {
+  const [ownKind, setOwnKind] = React.useState<TrendChartKind>("bar");
+  const kind = kindProp ?? ownKind;
+  const setKind = (next: TrendChartKind) => {
+    setOwnKind(next);
+    onKindChange?.(next);
+  };
   const points = data.trend;
   // useId can contain characters that break url(#…) references.
   const gradientId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");

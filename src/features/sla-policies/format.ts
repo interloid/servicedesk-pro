@@ -1,15 +1,10 @@
+import type { DateFormatter } from "@/lib/datetime";
 import { BusinessHoursOption, SlaHoliday, WEEK_DAYS } from "./types/types";
 
 /**
- * Display helpers shared by the list (a Server Component) and the editor (a
- * Client Component). A fixed locale and timezone, so the server-rendered HTML
- * and the browser's hydration produce the same text.
+ * Display helpers shared by the list and the editor. Dates come out in the
+ * workspace's locale and zone (DateFormatter), the same on server and browser.
  */
-const DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-};
 
 /** "Mon – Fri" for a contiguous run, otherwise "Mon, Wed, Fri". */
 export function formatWorkingDays(days: string[]): string {
@@ -32,19 +27,12 @@ export function formatWorkingHours(hours: BusinessHoursOption): string {
   return hours.timezone ? `${range} (${hours.timezone})` : range;
 }
 
-/** "Jan 1, 2027". The date is a calendar day, so it is read as UTC. */
-export function formatHolidayDate(h: SlaHoliday): string {
-  const [y, m, d] = h.date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", {
-    ...DATE_FORMAT,
-    timeZone: "UTC",
-  });
+/** "Jan 1, 2027": a calendar day, so never moved by a time zone. */
+export function formatHolidayDate(h: SlaHoliday, dates: DateFormatter): string {
+  return dates.calendarDate(h.date);
 }
 
 /** "Oct 6, 2026" for a timestamp, or "—" when it can't be read. */
-export function formatUpdatedDate(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleDateString("en-US", { ...DATE_FORMAT, timeZone: "UTC" });
+export function formatUpdatedDate(iso: string, dates: DateFormatter): string {
+  return dates.date(iso);
 }

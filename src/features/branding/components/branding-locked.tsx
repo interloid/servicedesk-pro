@@ -30,7 +30,7 @@ const SAMPLE_BRANDING: TenantBranding = {
 interface BrandingLockedProps {
   tenantSlug: string;
   portalOrigin: string;
-  /** Only a Tenant Admin can open Plans & pricing; a Manager is told who can. */
+  /** Only a Workspace Admin can open Plans & pricing; a Manager is told who can. */
   canUpgrade: boolean;
 }
 
@@ -68,7 +68,7 @@ export function BrandingLocked({
           <p className="mt-2 text-sm leading-relaxed text-slate-500 sm:text-[15px]">
             {canUpgrade
               ? "Upgrade to Pro to add your logo, colors, and portal address."
-              : "Ask a Tenant Admin to upgrade to Pro to customize branding."}
+              : "Ask a Workspace Admin to upgrade to Pro to customize branding."}
           </p>
           {canUpgrade && (
             <Button

@@ -70,9 +70,9 @@ export async function inviteCustomer(
 ): Promise<void> {
   const actor = await getActorOrNull();
 
-  if (!actor || actor.role !== "Tenant Admin") {
+  if (!actor || actor.role !== "Workspace Admin") {
     throw new CustomerInviteError(
-      "Only a Tenant Admin can invite customers.",
+      "Only a Workspace Admin can invite customers.",
       "action-not-allowed",
     );
   }
@@ -81,7 +81,7 @@ export async function inviteCustomer(
   const givenName = values.fullName?.trim() || null;
   const fullName = givenName ?? nameFromEmail(email);
   const company = values.company?.trim() || null;
-  // Audited: the customer's membership is recorded against this Tenant Admin.
+  // Audited: the customer's membership is recorded against this Workspace Admin.
   const admin = await createAuditedAdminClient(actor.userId);
 
   const { data: tenant, error: tenantError } = await admin
@@ -340,9 +340,9 @@ async function resolveCustomerAccount(tenantId: string, customerId: string) {
 async function requireTenantAdmin() {
   const actor = await getActorOrNull();
 
-  if (!actor || actor.role !== "Tenant Admin") {
+  if (!actor || actor.role !== "Workspace Admin") {
     throw new CustomerInviteError(
-      "Only a Tenant Admin can change a customer's portal access.",
+      "Only a Workspace Admin can change a customer's portal access.",
       "action-not-allowed",
     );
   }

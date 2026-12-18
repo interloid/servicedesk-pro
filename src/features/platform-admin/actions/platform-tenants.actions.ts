@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import { createAuditedAdminClient } from "@/lib/supabase/admin";
 
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
 import {
   extendWorkspaceTrial,
@@ -30,6 +32,8 @@ const blockSchema = z.object({
 
 export async function blockWorkspaceAction(input: unknown): Promise<Result> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = blockSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -76,6 +80,8 @@ export async function blockWorkspaceAction(input: unknown): Promise<Result> {
 
 export async function unblockWorkspaceAction(input: unknown): Promise<Result> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const tenantId = z.string().uuid().safeParse(input);
 
   if (!tenantId.success) {
@@ -147,6 +153,8 @@ export async function softDeleteWorkspaceAction(
   input: unknown,
 ): Promise<Result> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = deleteSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -170,6 +178,8 @@ export async function softDeleteWorkspaceAction(
 
 export async function restoreWorkspaceAction(input: unknown): Promise<Result> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const tenantId = z.string().uuid().safeParse(input);
 
   if (!tenantId.success) {
@@ -205,6 +215,8 @@ export async function extendTrialAction(
   { success: true; endsAt: string } | { success: false; message: string }
 > {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = trialSchema.safeParse(input);
 
   if (!parsed.success) {

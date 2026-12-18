@@ -33,21 +33,21 @@ export class SupportError extends Error {
 }
 
 /**
- * Help & Support is the Tenant Admin's. The role is read from the live
+ * Help & Support is the Workspace Admin's. The role is read from the live
  * membership row (getActorOrNull), not the JWT claim, so a demoted admin loses
  * it at once. Every query below is then pinned to the actor's tenant.
  */
 export async function getSupportActor() {
   const actor = await getActorOrNull();
 
-  return actor?.role === "Tenant Admin" ? actor : null;
+  return actor?.role === "Workspace Admin" ? actor : null;
 }
 
 async function requireSupportActor() {
   const actor = await getSupportActor();
 
   if (!actor) {
-    throw new SupportError("Only a Tenant Admin can contact support.", 403);
+    throw new SupportError("Only a Workspace Admin can contact support.", 403);
   }
 
   return actor;

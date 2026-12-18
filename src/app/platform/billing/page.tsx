@@ -46,14 +46,14 @@ export default async function PlatformBillingPage() {
           iconClassName="bg-amber-50 text-amber-600"
         />
         <StatCard
-          label="Cancelling"
+          label="Canceling"
           value={String(metrics.cancelling)}
           hint={`${formatCurrency(metrics.mrrAtRisk)} MRR at risk`}
           icon={TriangleAlert}
           iconClassName="bg-orange-50 text-orange-600"
         />
         <StatCard
-          label="Cancelled"
+          label="Canceled"
           value={String(metrics.cancelledLast30Days)}
           hint="Last 30 days"
           icon={Ban}

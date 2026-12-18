@@ -9,7 +9,10 @@ import {
   ROLE_NAME_MAX,
 } from "@/features/roles/roles";
 
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
+import { recordPlatformAudit } from "../services/platform-audit.service";
 import {
   createPlatformRole,
   deletePlatformRole,
@@ -60,13 +63,23 @@ const statusSchema = z.object({
   status: z.enum(["active", "archived"]),
 });
 
-async function run(
+type RoleAudit = {
+  action: "create" | "update" | "delete";
+  entityId: string | null;
+  summary: string;
+  meta: Record<string, string>;
+};
+
+async function run<T>(
   label: string,
-  schema: z.ZodType,
+  schema: z.ZodType<T>,
   input: unknown,
-  write: (data: never, actorId: string) => Promise<void>,
+  write: (data: T, actorId: string) => Promise<void>,
+  audit: (data: T) => RoleAudit,
 ): Promise<ActionResult> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = schema.safeParse(input);
 
   if (!parsed.success) {
@@ -81,7 +94,7 @@ async function run(
   }
 
   try {
-    await write(parsed.data as never, admin.id);
+    await write(parsed.data, admin.id);
   } catch (error) {
     console.error(`[platform] role ${label} failed:`, error);
 
@@ -91,8 +104,12 @@ async function run(
     };
   }
 
-  // audit_logs rows belong to a workspace, and a role belongs to none.
-  console.info(`[platform] role ${label} by ${admin.email}`);
+  // A role belongs to no workspace: a platform-wide audit row.
+  await recordPlatformAudit(admin, {
+    tenantId: null,
+    entity: "role",
+    ...audit(parsed.data),
+  });
   revalidatePath("/platform/roles");
   // The Team pages list the active roles.
   revalidatePath("/", "layout");
@@ -107,8 +124,13 @@ export async function createPlatformRoleAction(
     "create",
     createSchema,
     input,
-    (data: z.infer<typeof createSchema>, actorId) =>
-      createPlatformRole(data, actorId),
+    (data, actorId) => createPlatformRole(data, actorId),
+    (data) => ({
+      action: "create",
+      entityId: null,
+      summary: `Created the ${data.name} role`,
+      meta: { name: data.name, base_role: data.baseRole },
+    }),
   );
 }
 
@@ -119,8 +141,16 @@ export async function updatePlatformRoleAction(
     "update",
     updateSchema,
     input,
-    (data: z.infer<typeof updateSchema>, actorId) =>
-      updatePlatformRole(data, actorId),
+    (data, actorId) => updatePlatformRole(data, actorId),
+    (data) => ({
+      action: "update",
+      entityId: data.id,
+      summary: `Updated the ${data.name} role`,
+      meta: {
+        name: data.name,
+        ...(data.baseRole ? { base_role: data.baseRole } : {}),
+      },
+    }),
   );
 }
 
@@ -131,15 +161,30 @@ export async function setPlatformRoleStatusAction(
     "status change",
     statusSchema,
     input,
-    (data: z.infer<typeof statusSchema>, actorId) =>
-      setPlatformRoleStatus(data.id, data.status, actorId),
+    (data, actorId) => setPlatformRoleStatus(data.id, data.status, actorId),
+    (data) => ({
+      action: "update",
+      entityId: data.id,
+      summary:
+        data.status === "archived" ? "Archived a role" : "Restored a role",
+      meta: { status: data.status },
+    }),
   );
 }
 
 export async function deletePlatformRoleAction(
   input: unknown,
 ): Promise<ActionResult> {
-  return run("delete", idSchema, input, (data: z.infer<typeof idSchema>) =>
-    deletePlatformRole(data.id),
+  return run(
+    "delete",
+    idSchema,
+    input,
+    (data) => deletePlatformRole(data.id),
+    (data) => ({
+      action: "delete",
+      entityId: data.id,
+      summary: "Deleted a role",
+      meta: {},
+    }),
   );
 }

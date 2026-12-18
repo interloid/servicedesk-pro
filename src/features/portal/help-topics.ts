@@ -56,7 +56,7 @@ export function helpTopics(productName: string): HelpTopic[] {
           id: "what-can-i-do",
           question: "What can I do in this portal?",
           answer:
-            "Raise requests with the support team, follow every reply on them, answer the team and attach files, and reopen a request if it comes back. The help centre and the chat assistant are here for quick answers along the way.",
+            "Raise requests with the support team, follow every reply on them, answer the team and attach files, and reopen a request if it comes back. The help center and the chat assistant are here for quick answers along the way.",
         },
         {
           id: "raise-a-request",

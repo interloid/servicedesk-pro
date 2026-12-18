@@ -11,6 +11,7 @@ test.describe("tenant admin pages", () => {
   test.use({ storageState: sessionFile("proAdmin") });
 
   for (const path of [
+    "home",
     "tickets",
     "customers",
     "sla",

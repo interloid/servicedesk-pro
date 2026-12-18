@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { DemoFrame } from "@/components/shared/demo-banner";
+import { DateFormatProvider } from "@/components/shared/date-format-provider";
 import { isChatbotEnabled } from "@/features/chatbot/providers";
 import { PortalShell } from "@/features/portal/components/portal-shell";
 import { portalFaviconDataUrl } from "@/features/portal/portal";
@@ -72,13 +74,20 @@ export default async function PortalLayout({ children, params }: LayoutProps) {
   );
 
   return (
-    <PortalShell
-      tenant={tenant}
-      customer={identity?.customer}
-      supportHours={supportHours}
-      chatEnabled={identity !== null && isChatbotEnabled()}
-    >
-      {children}
-    </PortalShell>
+    // The workspace's locale and zone, so a customer reads dates the way the
+    // team that answers them does.
+    // The demo strip only once a customer is signed in.
+    <DemoFrame enabled={identity !== null}>
+      <DateFormatProvider settings={tenant.dateSettings}>
+        <PortalShell
+          tenant={tenant}
+          customer={identity?.customer}
+          supportHours={supportHours}
+          chatEnabled={identity !== null && isChatbotEnabled()}
+        >
+          {children}
+        </PortalShell>
+      </DateFormatProvider>
+    </DemoFrame>
   );
 }

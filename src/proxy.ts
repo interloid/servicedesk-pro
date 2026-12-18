@@ -10,6 +10,7 @@ import {
   allowsExistingSession,
   defaultTenantLanding,
   isCentralPath,
+  isMarketingPath,
   isInfrastructurePath,
   isPortalPath,
   PORTAL_PATH_PREFIX,
@@ -368,7 +369,7 @@ async function routeRequest(request: NextRequest): Promise<NextResponse> {
     ? tenantLabelFromHost(hostHeader)
     : null;
 
-  if (subdomainSlug && isCentralPath(pathname)) {
+  if (subdomainSlug && (isCentralPath(pathname) || isMarketingPath(pathname))) {
     if (pathname === APP_ROUTES.LOGIN) {
       const next = url.searchParams.get("next");
 
@@ -391,6 +392,11 @@ async function routeRequest(request: NextRequest): Promise<NextResponse> {
         response,
       );
     }
+  }
+
+  // Marketing pages are for everyone: no workspace redirect, no sign-in.
+  if (isMarketingPath(pathname)) {
+    return response;
   }
 
   if (isCentralPath(pathname)) {
@@ -771,6 +777,6 @@ export const config = {
   matcher: [
     // Metadata routes are anchored with $ so a tenant slug that merely starts
     // with the same letters still goes through the proxy.
-    "/((?!_next/static|_next/image|favicon.ico|(?:opengraph-image|robots\\.txt|sitemap\\.xml)$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|(?:opengraph-image|robots\\.txt|sitemap\\.xml)$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|webm|mp4)$).*)",
   ],
 };

@@ -27,7 +27,7 @@ export function PortalHeaderNav({
     ...(signedIn
       ? [{ href: requests, label: "Your requests", icon: Inbox }]
       : []),
-    { href: help, label: "Help centre", icon: BookOpen },
+    { href: help, label: "Help center", icon: BookOpen },
   ];
 
   return (

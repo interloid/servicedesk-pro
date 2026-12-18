@@ -70,7 +70,7 @@ export default async function SetupPage() {
           description={
             settings.maintenanceMode
               ? `${settings.platformName} is down for maintenance, so new workspaces can't be created right now.`
-              : `${settings.platformName} isn't accepting new workspaces right now. Already have one? Log in instead.`
+              : `${settings.platformName} isn't accepting new workspaces right now. Already have one? Sign in instead.`
           }
           status={settings.maintenanceMode ? "Maintenance" : "Closed"}
           supportEmail={settings.supportEmail}
@@ -82,7 +82,7 @@ export default async function SetupPage() {
                 "h-11 w-full",
               )}
             >
-              Log in
+              Sign in
             </Link>
           }
         />

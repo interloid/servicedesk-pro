@@ -53,7 +53,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
     label: "Manage platform",
     items: [
       { label: "Overview", href: "/platform", icon: LayoutDashboard },
-      { label: "Tenants", href: "/platform/tenants", icon: Building2 },
+      { label: "Workspaces", href: "/platform/tenants", icon: Building2 },
       { label: "Users", href: "/platform/users", icon: Users },
       { label: "Roles", href: "/platform/roles", icon: ShieldCheck },
     ],

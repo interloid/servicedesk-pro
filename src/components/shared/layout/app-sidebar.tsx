@@ -4,6 +4,7 @@ import React from "react";
 import Link from "@/components/shared/hover-prefetch-link";
 import { usePathname, useParams } from "next/navigation";
 import {
+  House,
   Ticket,
   Bookmark,
   Building2,
@@ -15,6 +16,7 @@ import {
   Droplet,
   Mail,
   Zap,
+  Settings2,
   Shield,
   Database,
   Bell,
@@ -88,6 +90,12 @@ export function workspaceNavSections(
       title: "Workspace",
       items: [
         {
+          label: "Home",
+          href: TENANT_ROUTES.HOME,
+          icon: House,
+          roles: ["tenant_admin", "manager", "agent"],
+        },
+        {
           label: "Ticket queue",
           href: TENANT_ROUTES.TICKETS,
           icon: Ticket,
@@ -137,6 +145,12 @@ export function workspaceNavSections(
       title: "SETTINGS",
       items: [
         {
+          label: "General",
+          href: TENANT_ROUTES.SETTINGS.GENERAL,
+          icon: Settings2,
+          roles: ["tenant_admin", "manager"],
+        },
+        {
           label: "Team & roles",
           href: TENANT_ROUTES.SETTINGS.TEAM,
           icon: Users,
@@ -150,7 +164,7 @@ export function workspaceNavSections(
           locked: !planIncludesBranding(identity?.org.planName),
         },
         {
-          label: "Channels & email",
+          label: "Channels & Integrations",
           href: TENANT_ROUTES.SETTINGS.CHANNELS,
           icon: Mail,
           roles: ["tenant_admin"],
@@ -295,12 +309,12 @@ export function AppSidebar({ identity }: { identity: ShellIdentity | null }) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="block min-w-0 truncate font-sans text-sm font-bold tracking-tight text-foreground capitalize">
-                    {identity?.org.name ?? "Tenant Workspace"}
+                    {identity?.org.name ?? "Workspace"}
                   </span>
                 </TooltipTrigger>
 
                 <TooltipContent className="capitalize">
-                  {identity?.org.name ?? "Tenant Workspace"}
+                  {identity?.org.name ?? "Workspace"}
                 </TooltipContent>
               </Tooltip>
 

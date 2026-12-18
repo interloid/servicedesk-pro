@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   ChevronRight,
+  FileText,
   LifeBuoy,
   MessageCircle,
   Search,
@@ -13,6 +14,11 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { PORTAL_CHAT_OPEN_EVENT } from "@/features/chatbot/chatbot";
+import {
+  portalArticlePath,
+  type PortalArticleSummary,
+  type PortalCategory,
+} from "@/features/knowledge-base/knowledge-base";
 import {
   helpTopics,
   type HelpQuestion,
@@ -30,11 +36,12 @@ const POPULAR: Array<[string, string]> = [
 ];
 
 /**
- * The help centre: a search box, the topics, popular questions, and a way to
- * reach the team.
+ * The help centre: a search box, the topics, the workspace's published
+ * articles, popular questions, and a way to reach the team.
  *
  * Searching filters the topics (their titles, descriptions, keywords and the
- * questions on them) and never navigates by itself: typing and pressing enter
+ * questions on them) and the articles (title, category and the start of the
+ * text), and never navigates by itself: typing and pressing enter
  * used to land on the request form with the words in the subject, which told a
  * customer who had not decided they wanted a ticket that they had just raised
  * one. Creating the request is something the customer does on purpose -- from
@@ -44,8 +51,14 @@ export function PortalHelpSearch({
   productName,
   helpPath,
   newRequest,
+  articles = [],
+  categories = [],
   chatEnabled = false,
 }: {
+  /** Published knowledge base articles, newest first. */
+  articles?: PortalArticleSummary[];
+  /** The workspace's categories in its order, with their descriptions. */
+  categories?: PortalCategory[];
   /** The tenant's name, so a topic can say "Using <product>". */
   productName: string;
   /** The chat is on the page (signed in, chatbot on): offer it. */
@@ -63,7 +76,11 @@ export function PortalHelpSearch({
   const matches = isSearching
     ? topics.filter((topic) => topicMatches(topic, trimmed))
     : topics;
-  const nothingFound = isSearching && matches.length === 0;
+  const articleMatches = isSearching
+    ? articles.filter((article) => articleMatchesQuery(article, trimmed))
+    : articles;
+  const nothingFound =
+    isSearching && matches.length === 0 && articleMatches.length === 0;
 
   const popular = POPULAR.flatMap(([slug, id]) => {
     const topic = topics.find((t) => t.slug === slug);
@@ -85,7 +102,7 @@ export function PortalHelpSearch({
     ? ""
     : nothingFound
       ? `No topic matches ${trimmed}. Create a request instead.`
-      : `${matches.length} topic${matches.length === 1 ? "" : "s"} match ${trimmed}.`;
+      : `${articleMatches.length} article${articleMatches.length === 1 ? "" : "s"} and ${matches.length} topic${matches.length === 1 ? "" : "s"} match ${trimmed}.`;
 
   return (
     <form
@@ -102,7 +119,7 @@ export function PortalHelpSearch({
           className="size-4.5 shrink-0 text-muted-foreground"
         />
         <label htmlFor="portal-help-search" className="sr-only">
-          Search help topics
+          Search help articles and topics
         </label>
         <input
           id="portal-help-search"
@@ -161,25 +178,53 @@ export function PortalHelpSearch({
         </div>
       ) : (
         <>
-          <div className="mt-10 flex items-end justify-between gap-3 sm:mt-12">
-            <h2 className="text-base font-semibold text-foreground">
-              Browse by topic
-            </h2>
-            {isSearching ? (
-              <p className="text-xs text-muted-foreground">
-                {matches.length} topic{matches.length === 1 ? "" : "s"} matching
-                &ldquo;{trimmed}&rdquo;
-              </p>
-            ) : null}
-          </div>
+          {/* A search shows the matching articles first: they answer a
+              specific question, where a topic is a whole area. */}
+          {isSearching && articleMatches.length > 0 ? (
+            <ArticleList
+              heading="Articles"
+              note={`${articleMatches.length} matching \u201c${trimmed}\u201d`}
+              articles={articleMatches}
+              helpPath={helpPath}
+            />
+          ) : null}
 
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
-            {matches.map((topic) => (
-              <li key={topic.slug}>
-                <TopicCard topic={topic} href={`${helpPath}/${topic.slug}`} />
-              </li>
-            ))}
-          </ul>
+          {matches.length > 0 ? (
+            <>
+              <div className="mt-10 flex items-end justify-between gap-3 sm:mt-12">
+                <h2 className="text-base font-semibold text-foreground">
+                  Browse by topic
+                </h2>
+                {isSearching ? (
+                  <p className="text-xs text-muted-foreground">
+                    {matches.length} topic{matches.length === 1 ? "" : "s"}{" "}
+                    matching &ldquo;{trimmed}&rdquo;
+                  </p>
+                ) : null}
+              </div>
+
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+                {matches.map((topic) => (
+                  <li key={topic.slug}>
+                    <TopicCard
+                      topic={topic}
+                      href={`${helpPath}/${topic.slug}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
+          {!isSearching && articles.length > 0 ? (
+            <ArticleList
+              heading="Help articles"
+              articles={articles}
+              categories={categories}
+              helpPath={helpPath}
+              byCategory
+            />
+          ) : null}
 
           {!isSearching ? (
             <section className="mt-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -209,6 +254,113 @@ export function PortalHelpSearch({
         </>
       )}
     </form>
+  );
+}
+
+/**
+ * Articles as a list of links, optionally grouped under their categories.
+ * Each one opens on its own page under the help center.
+ */
+function ArticleList({
+  heading,
+  note,
+  articles,
+  categories = [],
+  helpPath,
+  byCategory = false,
+}: {
+  heading: string;
+  note?: string;
+  articles: PortalArticleSummary[];
+  /** The workspace's order and descriptions; unknown categories go last. */
+  categories?: PortalCategory[];
+  helpPath: string;
+  byCategory?: boolean;
+}) {
+  const order = new Map(categories.map((c, index) => [c.name, index]));
+  const descriptions = new Map(categories.map((c) => [c.name, c.description]));
+  const groups = byCategory
+    ? [...new Set(articles.map((article) => article.category))]
+        .sort(
+          (a, b) =>
+            (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) ||
+            a.localeCompare(b),
+        )
+        .map((category) => ({
+          category: category as string | null,
+          description: descriptions.get(category) || null,
+          items: articles.filter((article) => article.category === category),
+        }))
+    : [{ category: null, description: null, items: articles }];
+
+  return (
+    <section className="mt-10 sm:mt-12">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="text-base font-semibold text-foreground">{heading}</h2>
+        {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+      </div>
+
+      <div
+        className={cn(
+          "mt-4 grid gap-4",
+          byCategory && groups.length > 1 && "lg:grid-cols-2",
+        )}
+      >
+        {groups.map(({ category, description, items }) => (
+          <div
+            key={category ?? "all"}
+            className="overflow-hidden rounded-xl border bg-card"
+          >
+            {category ? (
+              <div className="border-b px-5 py-3">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {category}
+                </h3>
+                {description ? (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {description}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <ul className="divide-y">
+              {items.map((article) => (
+                <li key={article.id}>
+                  <Link
+                    href={portalArticlePath(helpPath, article.id)}
+                    className="group flex items-start gap-3 px-5 py-3.5 text-foreground transition-colors outline-none hover:bg-muted/40 hover:text-foreground focus-visible:bg-muted/40"
+                  >
+                    <FileText
+                      aria-hidden
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        {article.title}
+                      </span>
+                      {article.excerpt ? (
+                        <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-muted-foreground">
+                          {article.excerpt}
+                        </span>
+                      ) : null}
+                      {!category ? (
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {article.category}
+                        </span>
+                      ) : null}
+                    </span>
+                    <ChevronRight
+                      aria-hidden
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -343,6 +495,22 @@ function topicMatches(topic: HelpTopic, query: string): boolean {
     topic.keywords,
     ...topic.questions.map((q) => q.question),
   ]
+    .join(" ")
+    .toLowerCase();
+
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
+/** Every word has to appear in the article's title, category or text. */
+function articleMatchesQuery(
+  article: PortalArticleSummary,
+  query: string,
+): boolean {
+  const haystack = [article.title, article.category, article.searchText]
     .join(" ")
     .toLowerCase();
 

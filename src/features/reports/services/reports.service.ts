@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createDateFormatter, type WorkspaceLocale } from "@/lib/datetime";
+import { getWorkspaceDateSettings } from "@/lib/datetime.server";
 import { toBusinessHoursOption } from "@/features/sla-policies/services/sla.service";
 import { getTenantPlanRecord } from "@/features/team/services/team.service";
 import type { Enums, Tables } from "@/lib/supabase/database.types";
@@ -222,7 +224,7 @@ async function fetchFirstReplies(
  * render as an empty period.
  *
  * The report is the whole workspace's for every role: an Agent sees the same
- * figures and agent table as a Tenant Admin.
+ * figures and agent table as a Workspace Admin.
  */
 export async function fetchReportsData(
   tenantId: string,
@@ -233,7 +235,10 @@ export async function fetchReportsData(
   const now = new Date();
   // First, because the range starts on a bucket boundary in the tenant's
   // timezone, and that timezone comes from the SLA calendars.
-  const { calendars, timeZone } = await loadCalendars(supabase, tenantId);
+  const [{ calendars, timeZone }, { locale }] = await Promise.all([
+    loadCalendars(supabase, tenantId),
+    getWorkspaceDateSettings(tenantId),
+  ]);
   const sinceDate = rangeStart(range, now, timeZone);
   const since = sinceDate.toISOString();
 
@@ -364,6 +369,7 @@ export async function fetchReportsData(
     now,
     RANGE_GRANULARITY[range],
     timeZone,
+    locale,
   );
 
   const agents = await computeAgentLoad(supabase, tenantId, {
@@ -477,9 +483,13 @@ function bucketLabels(
   start: Date,
   granularity: TrendGranularity,
   spansYears: boolean,
+  locale: WorkspaceLocale,
 ): { label: string; title: string } {
+  // The bucket's start is that day's midnight written as UTC
+  // (floorToBucket), so it is read in UTC; the wording is the workspace's.
+  const utc = createDateFormatter({ locale, timeZone: "UTC" });
   const fmt = (options: Intl.DateTimeFormatOptions) =>
-    start.toLocaleDateString("en-US", { timeZone: "UTC", ...options });
+    utc.custom(start, options);
 
   if (granularity === "month") {
     return {
@@ -503,6 +513,7 @@ function buildTrend(
   now: Date,
   granularity: TrendGranularity,
   timeZone: string,
+  locale: WorkspaceLocale,
 ): TrendPoint[] {
   const points = new Map<number, TrendPoint>();
   const first = floorToBucket(since, granularity, timeZone);
@@ -515,7 +526,7 @@ function buildTrend(
     cursor = shiftBucket(cursor, granularity, 1)
   ) {
     points.set(cursor.getTime(), {
-      ...bucketLabels(cursor, granularity, spansYears),
+      ...bucketLabels(cursor, granularity, spansYears, locale),
       opened: 0,
       resolved: 0,
     });

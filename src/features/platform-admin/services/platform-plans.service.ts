@@ -296,7 +296,7 @@ export async function setPlatformPlanActive(
 
   if (!isActive && Number(plan.price_month) === 0) {
     throw new PlatformPlanError(
-      "The Free plan can't be deprecated: cancelled workspaces move onto it.",
+      "The Free plan can't be deprecated: canceled workspaces move onto it.",
     );
   }
 

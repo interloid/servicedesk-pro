@@ -6,6 +6,7 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -30,7 +31,9 @@
     ".next/dev/types/**/*.ts",
     ".next-e2e/types/**/*.ts",
     ".next-e2e/dev/types/**/*.ts",
-    "**/*.mts"
+    "**/*.mts",
+    ".e2e/next-assist/types/**/*.ts",
+    ".e2e/next-assist/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "supabase/functions"]
 }

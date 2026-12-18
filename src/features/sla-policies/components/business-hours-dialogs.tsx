@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import React, { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { format, isValid, parse } from "date-fns";
@@ -79,6 +80,7 @@ function DatePicker({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const dates = useDateFormat();
   const parsed = value ? parse(value, ISO_DAY, new Date()) : undefined;
   const selected = parsed && isValid(parsed) ? parsed : undefined;
   const firstMonth = new Date(fromYear, 0, 1);
@@ -106,7 +108,7 @@ function DatePicker({
         >
           {selected ? (
             <span className="font-medium text-slate-900">
-              {format(selected, "MMM d, yyyy")}
+              {dates.calendarDate(value)}
             </span>
           ) : (
             <span className="text-muted-foreground">Pick a date</span>

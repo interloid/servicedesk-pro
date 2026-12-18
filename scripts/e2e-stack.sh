@@ -28,7 +28,11 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir "$WORK/supabase"
 cp supabase/config.toml "$WORK/supabase/"
 cp -r supabase/migrations "$WORK/supabase/"
-sed -i -E \
+# Auth email templates: `supabase start` refuses a config whose content_path is missing.
+cp -r supabase/templates "$WORK/supabase/"
+# `-i.bak` (suffix attached) is the one in-place form that GNU and BSD (macOS) sed
+# both accept: BSD sed would read `-i -E` as "back up with the suffix -E".
+sed -i.bak -E \
   -e "s/^project_id = .*/project_id = \"$PROJECT\"/" \
   -e 's/^port = 54([0-9]{3})/port = 55\1/' \
   -e 's/^shadow_port = 54320/shadow_port = 55320/' \
@@ -37,9 +41,14 @@ sed -i -E \
   -e '/^\[db\.migrations\]/,/^\[/ s/^enabled = true/enabled = false/' \
   -e '/^\[db\.seed\]/,/^\[/ s/^enabled = true/enabled = false/' \
   "$WORK/supabase/config.toml"
+rm -f "$WORK/supabase/config.toml.bak"
 
 supabase stop --project-id "$PROJECT" --no-backup >/dev/null 2>&1 || true
-(cd "$WORK" && supabase start -x vector,logflare,studio,imgproxy,edge-runtime >/dev/null)
+if ! START_LOG=$(cd "$WORK" && supabase start -x vector,logflare,studio,imgproxy,edge-runtime 2>&1); then
+  printf '%s\n' "$START_LOG" >&2
+  echo "supabase start failed. If another local Supabase stack holds the ports, stop it (supabase stop) and retry." >&2
+  exit 1
+fi
 
 # Local Auth opens a database connection per request, and each one then sits in
 # TIME_WAIT for a minute. A full test run fills the port range, and the resulting

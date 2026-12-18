@@ -16,6 +16,10 @@ const service = vi.hoisted(() => ({
 
 vi.mock("@/features/portal/services/portal.service", () => service);
 
+const kb = vi.hoisted(() => ({ searchPortalArticles: vi.fn() }));
+
+vi.mock("@/features/knowledge-base/services/kb.service", () => kb);
+
 const { runTool } = await import("@/features/chatbot/tools");
 
 const identity = {
@@ -45,6 +49,51 @@ beforeEach(() => {
 });
 
 describe("tools", () => {
+  it("search_help_articles searches the session's workspace and links into its portal", async () => {
+    kb.searchPortalArticles.mockResolvedValue([
+      {
+        id: "article-1",
+        title: "Resetting your password",
+        category: "Account",
+        excerpt: "Use Forgot password.",
+        searchText: "",
+        text: "Use **Forgot password** on the sign-in page.",
+        publishedAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-02T00:00:00Z",
+      },
+    ]);
+
+    const outcome = await runTool(newCtx(), "search_help_articles", {
+      query: "reset password",
+    });
+    const body = JSON.parse(outcome.content);
+
+    expect(outcome.isError).toBe(false);
+    expect(kb.searchPortalArticles).toHaveBeenCalledWith(
+      "tenant-1",
+      "reset password",
+      3,
+    );
+    expect(body.articles).toEqual([
+      {
+        title: "Resetting your password",
+        category: "Account",
+        updated: "2026-12-02",
+        url: expect.stringMatching(/\/portal\/help\/articles\/article-1$/),
+        text: "Use **Forgot password** on the sign-in page.",
+      },
+    ]);
+  });
+
+  it("search_help_articles rejects an empty query", async () => {
+    const outcome = await runTool(newCtx(), "search_help_articles", {
+      query: " ",
+    });
+
+    expect(outcome.isError).toBe(true);
+    expect(kb.searchPortalArticles).not.toHaveBeenCalled();
+  });
+
   it("draft_ticket records a draft and writes nothing", async () => {
     const ctx = newCtx();
 

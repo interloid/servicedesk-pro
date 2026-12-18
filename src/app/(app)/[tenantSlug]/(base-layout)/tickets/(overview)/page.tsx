@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import TicketsTable from "@/features/tickets/components/tickets-table";
 import { TICKET_PAGE_SIZES } from "@/features/tickets/lib/list";
+import { parseTicketSort } from "@/features/tickets/lib/sort";
 import {
   isTicketPriority,
   isTicketStatus,
@@ -50,15 +51,12 @@ export default async function TicketsPage({
   const viewFilter = viewId
     ? await fetchSavedViewFilter(tenantSlug, viewId)
     : null;
-  // Subject A→Z unless the list asks otherwise; the table shows the same.
-  const sort =
-    sp.sort === "subject" || sp.sort === "created_at" ? sp.sort : "subject";
-  const sortOrder =
-    sp.sortOrder === "asc" || sp.sortOrder === "desc"
-      ? sp.sortOrder
-      : sort === "subject"
-        ? "asc"
-        : "desc";
+  // Nearest SLA deadline first unless the list asks otherwise; the table
+  // reads the same params with the same parser.
+  const sort = parseTicketSort(
+    typeof sp.sort === "string" ? sp.sort : undefined,
+    typeof sp.sortOrder === "string" ? sp.sortOrder : undefined,
+  );
   // Only what the table offers: a hand-typed ?limit=100000 or ?page=-2 would
   // load every ticket at once or an empty range.
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
@@ -78,7 +76,6 @@ export default async function TicketsPage({
       search,
       viewFilter,
       sort,
-      sortOrder,
       page,
       limit,
     }),

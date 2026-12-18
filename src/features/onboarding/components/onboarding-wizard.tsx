@@ -13,11 +13,12 @@ import { StepInviteTeam } from "./invite-team";
 import { Button } from "@/components/ui/button";
 import type { Timezone } from "../services/onboarding.service";
 import { OnboardingLoader } from "./onboarding-loader";
-import { landingUrlForSlug } from "@/lib/tenancy";
+import { landingUrlForSlug, TENANT_ROUTES } from "@/lib/tenancy";
 import { APP_ROUTES } from "@/lib/routes";
 import { toast } from "sonner";
 import { registerOnboardingAction } from "../actions/register-actions";
 import { AUTH_CARD_CLASS } from "@/features/auth/components/auth-styles";
+import { closestWorkspaceLocale } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 const subscribeNever = () => () => {};
@@ -107,6 +108,7 @@ export function OnboardingWizard({ timezones = [] }: OnboardingWizardProps) {
       organization_name: formData.orgName,
       portal_slug: formData.portalAddress,
       timezone_id: stepData.timezone_id,
+      locale: closestWorkspaceLocale(navigator.languages),
       working_days: formData.workingDays,
       day_start: formData.dayStarts,
       day_end: formData.dayEnds,
@@ -136,10 +138,10 @@ export function OnboardingWizard({ timezones = [] }: OnboardingWizardProps) {
       }
 
       toast.success("Workspace created", {
-        description: "Taking you to your tickets.",
+        description: "Taking you to your workspace.",
       });
       window.location.assign(
-        landingUrlForSlug(response.data!.tenant.slug, "/tickets"),
+        landingUrlForSlug(response.data!.tenant.slug, TENANT_ROUTES.HOME),
       );
     } else {
       setIsSubmitting(false);

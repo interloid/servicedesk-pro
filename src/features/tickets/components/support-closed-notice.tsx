@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useEffect, useState } from "react";
 import { MoonStar } from "lucide-react";
 import { useMounted } from "@/hooks/use-mounted";
@@ -64,14 +65,15 @@ export function useSupportClosed(
 }
 
 /**
- * Above the composer while support is closed: replies are held until the
- * next opening, which this names.
+ * Above the composer while support is closed: names the next opening.
+ * Replies are not blocked.
  */
 export function SupportClosedNotice({ closed }: { closed: SupportClosed }) {
   const { reason, opensAt, today } = closed;
-  // The opening is shown in the viewer's time zone, which the server can't
-  // know, so it's left out of the server render.
+  // "today"/"tomorrow" depend on when the page is read, so the opening is
+  // left out of the server render.
   const mounted = useMounted();
+  const dates = useDateFormat();
   return (
     <div
       role="status"
@@ -91,8 +93,8 @@ export function SupportClosedNotice({ closed }: { closed: SupportClosed }) {
         >
           {REASONS[reason]}
           {mounted && opensAt !== null
-            ? ` Our team will resume ${formatOpeningLong(opensAt, today)}. Replies are disabled until then.`
-            : " Replies are disabled until business hours resume."}
+            ? ` Our team will resume ${formatOpeningLong(opensAt, today, dates)}. You can still reply.`
+            : " You can still reply."}
         </p>
       </div>
     </div>

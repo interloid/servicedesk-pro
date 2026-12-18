@@ -1,3 +1,4 @@
+import type { DateFormatter } from "@/lib/datetime";
 import type {
   NotificationEventKey,
   NotificationFeedItem,
@@ -65,7 +66,7 @@ export function isShownInApp(
   return !prefs || !event || prefs.in_app[event];
 }
 
-export function formatRelative(iso: string): string {
+export function formatRelative(iso: string, dates: DateFormatter): string {
   const then = new Date(iso).getTime();
   const diffMs = Date.now() - then;
   const minutes = Math.max(0, Math.floor(diffMs / 60000));
@@ -77,13 +78,13 @@ export function formatRelative(iso: string): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+  return dates.monthDay(iso);
 }
 
-export function toFeedItem(row: NotificationRow): NotificationFeedItem {
+export function toFeedItem(
+  row: NotificationRow,
+  dates: DateFormatter,
+): NotificationFeedItem {
   const payload = row.payload_json ?? {};
   const number =
     typeof payload.ticket_number === "number" ? payload.ticket_number : null;
@@ -110,7 +111,7 @@ export function toFeedItem(row: NotificationRow): NotificationFeedItem {
         : null,
     title,
     subtitle,
-    time: formatRelative(row.created_at),
+    time: formatRelative(row.created_at, dates),
     createdAt: row.created_at,
     unread: !row.read_at,
   };

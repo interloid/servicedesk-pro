@@ -39,6 +39,11 @@ import {
 } from "../schemas/reset-password";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { enqueueEmail } from "@/lib/email/email-queue";
+import {
+  DEMO_DISABLED_MESSAGE,
+  isDemoMode,
+  isSeededAccount,
+} from "@/lib/demo-mode";
 
 export class AuthError extends Error {
   readonly status: number;
@@ -109,7 +114,7 @@ export async function login({
 }
 
 export async function googleLogin({
-  next = TENANT_ROUTES.TICKETS,
+  next = "/",
   tenantSlug,
 }: { next?: string; tenantSlug?: string | null } = {}) {
   const supabase = await createSupabaseServerClient();
@@ -211,7 +216,9 @@ export async function resolvePostAuthUrl(
 
 export function safeNext(
   next: string | null | undefined,
-  fallback = "/tickets",
+  // "/" resolves to the role's landing: home for staff, billing for Billing
+  // Admins.
+  fallback = "/",
 ): string {
   return isSafeInternalPath(next) ? next : fallback;
 }
@@ -618,6 +625,22 @@ async function savePasswordFromLink(
     }
 
     const supabase = await createSupabaseServerClient();
+
+    // A demo site hands every visitor the seeded passwords; one changed here
+    // would lock the next visitor out.
+    if (isDemoMode()) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user && isSeededAccount(user)) {
+        return {
+          success: false,
+          error: DEMO_DISABLED_MESSAGE,
+          reason: "no-access",
+        };
+      }
+    }
 
     const { error: updateError } = await supabase.auth.updateUser({
       password: payload.password,

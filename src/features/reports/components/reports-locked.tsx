@@ -110,7 +110,7 @@ const SAMPLE_DATA: ReportsData = {
 
 interface ReportsLockedProps {
   tenantSlug: string;
-  /** Only a Tenant Admin can open Plans & pricing; a Manager is told who can. */
+  /** Only a Workspace Admin can open Plans & pricing; a Manager is told who can. */
   canUpgrade: boolean;
 }
 
@@ -142,7 +142,7 @@ export function ReportsLocked({ tenantSlug, canUpgrade }: ReportsLockedProps) {
           <p className="mt-2 text-sm leading-relaxed text-slate-500 sm:text-[15px]">
             {canUpgrade
               ? "Upgrade to Pro to view support analytics."
-              : "Ask a Tenant Admin to upgrade to Pro to view support analytics."}
+              : "Ask a Workspace Admin to upgrade to Pro to view support analytics."}
           </p>
           {canUpgrade && (
             <Button

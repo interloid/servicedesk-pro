@@ -6,6 +6,7 @@ import { getPortalGuide } from "@/features/chatbot/tools/get-portal-guide";
 import { getTicket } from "@/features/chatbot/tools/get-ticket";
 import { fail } from "@/features/chatbot/tools/helpers";
 import { listMyTickets } from "@/features/chatbot/tools/list-my-tickets";
+import { searchHelpArticles } from "@/features/chatbot/tools/search-help-articles";
 import type {
   ChatTool,
   ToolContext,
@@ -26,7 +27,8 @@ export type {
  *
  * Every tool acts as the signed-in customer: the identity comes from the
  * session (ToolContext), never from the model's input, and the services they
- * call filter by tenant and requester. Nothing here writes to the database --
+ * call filter by tenant and requester (search_help_articles reads only the
+ * workspace's published articles). Nothing here writes to the database --
  * draft_ticket only records a draft, which the customer confirms through the
  * normal submit action.
  */
@@ -36,6 +38,7 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   getTicket,
   draftTicket,
   getPortalGuide,
+  searchHelpArticles,
   getMyProfile,
 ];
 

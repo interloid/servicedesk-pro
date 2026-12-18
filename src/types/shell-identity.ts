@@ -1,3 +1,5 @@
+import type { DateSettings } from "@/lib/datetime";
+
 export type ShellIdentity = {
   org: {
     id: string;
@@ -8,6 +10,8 @@ export type ShellIdentity = {
     planName: string;
     /** Whether the plan turns on the Audit log (features_json.audit_logs). */
     auditLogs: boolean;
+    /** How the workspace writes dates: its locale and time zone. */
+    dateSettings: DateSettings;
   };
 
   user: {

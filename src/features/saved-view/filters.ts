@@ -439,7 +439,7 @@ export const VIEW_ROLES = ["tenant_admin", "manager", "agent"] as const;
 export type ViewRole = (typeof VIEW_ROLES)[number];
 
 export const VIEW_ROLE_LABEL: Record<ViewRole, string> = {
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
 };
@@ -474,7 +474,7 @@ export function describeView(view: {
   filter: ViewFilter;
 }): string {
   if (view.systemKey === "all") {
-    return "Every ticket in your tenant";
+    return "Every ticket in your workspace";
   }
 
   if (view.systemKey) {

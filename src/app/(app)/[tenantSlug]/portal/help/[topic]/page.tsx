@@ -29,7 +29,7 @@ export async function generateMetadata({
   const tenant = await getPortalTenant(tenantSlug);
   const topic = findHelpTopic(tenant?.name ?? "the product", slug);
 
-  return { title: topic ? `${topic.title} · Help centre` : "Help centre" };
+  return { title: topic ? `${topic.title} · Help center` : "Help center" };
 }
 
 /**
@@ -65,7 +65,7 @@ export default async function PortalHelpTopicPage({ params }: PageProps) {
               href={helpPath}
               className="font-medium text-muted-foreground hover:text-brand-accent"
             >
-              Help centre
+              Help center
             </Link>
           </li>
           <li aria-hidden>

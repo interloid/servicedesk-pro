@@ -76,7 +76,9 @@ VALUES
         "business_hours": true,
         "saved_shared_views": true,
         "branding": true,
-        "priority_support": true
+        "priority_support": true,
+        "ai_assist": true,
+        "ai_assist_daily_limit": 100
     }'::jsonb,
     true,
     2
@@ -102,7 +104,9 @@ VALUES
         "priority_support": true,
         "audit_logs": true,
         "advanced_roles": true,
-        "ai_automation": true
+        "ai_automation": true,
+        "ai_assist": true,
+        "ai_assist_daily_limit": 500
     }'::jsonb,
     true,
     3

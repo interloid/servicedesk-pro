@@ -395,3 +395,108 @@ describe("ollama provider", () => {
     expect(stripThinking("<think>a\nb</think> hi ")).toBe("hi");
   });
 });
+
+describe("complete (agent assist)", () => {
+  const input = { system: "sys", prompt: "the ticket", maxTokens: 300 };
+
+  it("anthropic: one call without tools, usage summed with cached input", async () => {
+    const create = vi.fn().mockResolvedValue({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: " A summary. " }],
+      usage: {
+        input_tokens: 120,
+        cache_read_input_tokens: 30,
+        cache_creation_input_tokens: null,
+        output_tokens: 45,
+      },
+    });
+    const provider = createAnthropicProvider(
+      { apiKey: "k", model: "claude-haiku-5-5" },
+      { beta: { messages: { create } } } as never,
+    );
+
+    expect(await provider.complete(input)).toEqual({
+      text: "A summary.",
+      refused: false,
+      usage: { inputTokens: 150, outputTokens: 45 },
+    });
+    const body = create.mock.calls[0][0];
+    expect(body.tools).toBeUndefined();
+    expect(body.max_tokens).toBe(300);
+    expect(body.messages).toEqual([{ role: "user", content: "the ticket" }]);
+  });
+
+  it("anthropic: a refusal returns no text but still counts its tokens", async () => {
+    const create = vi.fn().mockResolvedValue({
+      stop_reason: "refusal",
+      content: [{ type: "text", text: "partial" }],
+      usage: { input_tokens: 10, output_tokens: 2 },
+    });
+    const provider = createAnthropicProvider(
+      { apiKey: "k", model: "claude-sonnet-5-5" },
+      { beta: { messages: { create } } } as never,
+    );
+    expect(await provider.complete(input)).toEqual({
+      text: "",
+      refused: true,
+      usage: { inputTokens: 10, outputTokens: 2 },
+    });
+  });
+
+  it("groq: reads usage from prompt and completion tokens", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "<think>hm</think>Draft." } }],
+          usage: { prompt_tokens: 210, completion_tokens: 33 },
+        }),
+        { status: 200 },
+      ),
+    );
+    const provider = createGroqProvider(
+      { apiKey: "gsk", model: "m" },
+      fetchImpl,
+    );
+    expect(await provider.complete(input)).toEqual({
+      text: "Draft.",
+      refused: false,
+      usage: { inputTokens: 210, outputTokens: 33 },
+    });
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(body.tools).toBeUndefined();
+    expect(body.max_completion_tokens).toBe(300);
+  });
+
+  it("ollama: reads usage from the eval counts, zero when absent", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: { role: "assistant", content: "Hi." },
+            prompt_eval_count: 99,
+            eval_count: 7,
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ message: { role: "assistant", content: "Hi." } }),
+          { status: 200 },
+        ),
+      );
+    const provider = createOllamaProvider(
+      { baseUrl: "http://x", model: "qwen3:8b" },
+      fetchImpl,
+    );
+    expect((await provider.complete(input)).usage).toEqual({
+      inputTokens: 99,
+      outputTokens: 7,
+    });
+    expect((await provider.complete(input)).usage).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+  });
+});

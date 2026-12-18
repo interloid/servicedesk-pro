@@ -83,7 +83,7 @@ export function WorkspaceView({
 
   return (
     <div className="flex flex-col gap-6">
-      <BackLink href="/platform/tenants">Tenants</BackLink>
+      <BackLink href="/platform/tenants">Workspaces</BackLink>
 
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
@@ -147,7 +147,7 @@ export function WorkspaceView({
             ) : (
               <p className="text-xs font-medium">
                 Not available: the admin who granted access is no longer an
-                active Tenant Admin, or the workspace is blocked.
+                active Workspace Admin, or the workspace is blocked.
               </p>
             )}
           </div>

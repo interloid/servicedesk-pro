@@ -31,7 +31,7 @@ export default async function BlockedPage(props: {
         title={payment ? "Payment needed" : "Workspace blocked"}
         description={
           payment
-            ? "This workspace is blocked because its subscription was cancelled after failed payments. An admin can restore it by subscribing again."
+            ? "This workspace is blocked because its subscription was canceled after failed payments. An admin can restore it by subscribing again."
             : `This workspace has been blocked by ${platformName}. Contact support to find out more.`
         }
         status="Blocked"
