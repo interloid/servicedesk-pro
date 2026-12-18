@@ -74,12 +74,48 @@ Set each of these in both `development` and `production`, with that environment'
 | `SUPABASE_SERVICE_ROLE_KEY`                                                                                                                                                                                        | Secret   | Yes      | Vercel         |
 | `NEXT_PUBLIC_TWITTER_HANDLE`, `NEXT_PUBLIC_PAYPAL_CLIENT_ID`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`                                                                               | Variable | No       | Vercel         |
 | `NEXT_PUBLIC_DEMO_LOGINS` (`true` to show demo sign-in buttons), `NEXT_PUBLIC_DEMO_PASSWORD`, `NEXT_PUBLIC_DEMO_PLATFORM_EMAIL`, `NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD` — development only, they ship to the browser | Variable | No       | Vercel         |
+| `DEMO_MODE` (`true` on any site with demo sign-in buttons), `DEMO_RESET_HOURS` — development only; see [Demo mode](#demo-mode)                                                                                     | Variable | No       | Vercel         |
 | `PLATFORM_ADMIN_EMAILS`                                                                                                                                                                                            | Either   | No       | Vercel         |
 | `SUPABASE_MANAGEMENT_TOKEN`, `SENTRY_AUTH_TOKEN`                                                                                                                                                                   | Secret   | No       | Vercel         |
 | `PAYPAL_BASE_URL`, `PAYPAL_CLIENT_ID`, `PAYPAL_WEBHOOK_ID`, `GOOGLE_CLIENT_ID`, `FROM_EMAIL`, `FRONTEND_URL`                                                                                                       | Variable | Yes      | Edge Functions |
 | `PAYPAL_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`                                                                                                                                             | Secret   | Yes      | Edge Functions |
 
 `SUPABASE_PROJECT_REF` also reaches the app. The deploy also checks that `NEXT_PUBLIC_SUPABASE_URL` belongs to `SUPABASE_PROJECT_REF`, and that development never uses live PayPal. An optional value left empty in GitHub is left as it is in Vercel. To change a value, edit it in GitHub and run **Actions → Deploy** (on `main` for development, on the release tag for production).
+
+### Demo mode
+
+The demo sign-in values (`NEXT_PUBLIC_DEMO_*`) are compiled into the browser bundle, so on a demo site every visitor has the seeded passwords, the platform admin's included. Set `DEMO_MODE=true` (server-only, never sent to the browser) on every site that shows those buttons. With it on:
+
+- Every change in the platform console (block, unblock, soft delete and restore, trial extension, settings and maintenance, plans, roles, refunds, support replies and status, impersonation) is refused with "This action is disabled in the demo." The console still opens and every page still reads.
+- Password changes on seeded accounts (those with a `seed_tenant` tag; see `scripts/seed-tenants.mjs`) are refused, in the portal and on the staff reset page. Accounts made by visitors are unaffected. The app has no email-change screen.
+- Workspace ownership can't be transferred. Removing the owner is always refused, and workspaces are only deleted from the console, which is refused above.
+- A small "Demo: some actions are disabled" badge shows on every page.
+
+#### Resetting the demo data
+
+Visitors can view and change anything the rules above allow, and the data is put back on a schedule by **pg_cron** in the database (`supabase/schemas/functions/46_demo_reset.sql`). Nothing resets until it is turned on, and `demo:enable` refuses unless `DEMO_MODE=true` and `DEMO_RESET_HOURS` (1-24) are both set, so a development or production database without them never resets. To turn it on, seed the demo and copy it (with `.env` pointing at the project; for a hosted project add `--project-ref <ref>` to each command):
+
+```bash
+node --env-file=.env scripts/seed-tenants.mjs --clean --project-ref <ref>
+SEED_PASSWORD="$NEXT_PUBLIC_DEMO_PASSWORD" node --env-file=.env scripts/seed-tenants.mjs --apply --project-ref <ref>
+npm run demo:enable -- --project-ref <ref>
+```
+
+`demo:enable` copies each seeded workspace into the `demo` schema (not exposed by the API) and schedules the `demo-reset` job on `0 */DEMO_RESET_HOURS * * *`: 00:00 UTC and every `DEMO_RESET_HOURS` hours after it, the schedule the banner counts down to. Run it again after any re-seed.
+
+Each run resets only the workspaces a visitor has changed. A workspace counts as changed when a hash of its rows no longer matches the one taken when it was copied or last reset. Sign-ins, the SLA job, the audit log, notifications and other side effects don't count. Untouched workspaces are left alone, so nobody browsing them is signed out. The 00:00 UTC run resets every workspace, so ticket ages and SLA timers never fall more than a day behind.
+
+Resetting a workspace takes well under a second, in one transaction. Its rows and seeded accounts are deleted and its copy is inserted back with triggers off, with every date moved forward by the copy's age so ticket ages and SLA timers look the same as just after seeding. Anything visitors made in it is lost, and anyone signed in to one of its seeded accounts is signed out. Workspaces that visitors sign up for themselves, the platform admin account, and queued mail are not touched.
+
+`npm run demo:status` shows the copy's age, the schedule, the last run and which workspaces have changed. `npm run demo:reset` resets every workspace now (`-- --changed` for only the changed ones), and `demo:disable` stops the job and drops the copy. All of them use the service role key.
+
+| Name (in `development`)                                                                        | Kind     | Default                  |
+| ---------------------------------------------------------------------------------------------- | -------- | ------------------------ |
+| `DEMO_RESET_HOURS`: hours between resets, 1-24; read by the banner countdown and `demo:enable` | Variable | none: required to enable |
+
+The banner reads `DEMO_RESET_HOURS` from the app's environment and `demo:enable` reads it when it schedules the job; keep the two the same, and run `demo:enable` again after changing it.
+
+The production deploy stops if `DEMO_MODE`, `DEMO_RESET_HOURS` or any `NEXT_PUBLIC_DEMO_*` value is set in the `production` GitHub environment.
 
 ## 1. Local setup (each developer)
 

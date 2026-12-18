@@ -777,6 +777,6 @@ export const config = {
   matcher: [
     // Metadata routes are anchored with $ so a tenant slug that merely starts
     // with the same letters still goes through the proxy.
-    "/((?!_next/static|_next/image|favicon.ico|(?:opengraph-image|robots\\.txt|sitemap\\.xml)$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|(?:opengraph-image|robots\\.txt|sitemap\\.xml)$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|webm|mp4)$).*)",
   ],
 };

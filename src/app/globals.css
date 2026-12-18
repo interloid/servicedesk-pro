@@ -132,6 +132,9 @@
 }
 
 :root {
+  /* The demo strip's height; 0 outside the signed-in shells DemoFrame wraps. */
+  --demo-bar-h: 0px;
+
   --radius: 0.625rem;
 
   /*
@@ -675,4 +678,8 @@ html:has([data-auth-split]) {
       font-size: 16px;
     }
   }
+}
+
+.demo-mode {
+  --demo-bar-h: 1.75rem;
 }

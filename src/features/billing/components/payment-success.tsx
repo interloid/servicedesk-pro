@@ -16,6 +16,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import {
+  confirmDemoPlanChangeAction,
   confirmOrderPaymentAction,
   confirmSubscriptionActivationAction,
 } from "@/features/billing/billing-actions";
@@ -45,6 +46,8 @@ function PaymentSuccessContent() {
   const [handOffIn, setHandOffIn] = useState(HANDOFF_SECONDS);
   const subscriptionId = searchParams.get("subscription_id");
   const token = searchParams.get("token");
+  // A demo plan change (DEMO_MODE): no PayPal, the plan already changed.
+  const isDemo = searchParams.get("demo") === "1";
   const paymentId = subscriptionId ?? token;
   const missingPaymentId = !paymentId;
   // One-time upgrade payments arrive as PayPal order ids (token); recurring
@@ -73,14 +76,16 @@ function PaymentSuccessContent() {
 
     // When the id is missing (PayPal sometimes lands here without a token),
     // the activation action resolves the tenant's open checkout itself.
-    const confirm = isOrderLike
-      ? confirmOrderPaymentAction
-      : confirmSubscriptionActivationAction;
+    const confirm = isDemo
+      ? confirmDemoPlanChangeAction
+      : isOrderLike
+        ? confirmOrderPaymentAction
+        : confirmSubscriptionActivationAction;
 
     confirm(tenantSlug, paymentId ?? "")
       .then((res) => {
         if (!res.success) {
-          if (missingPaymentId) return;
+          if (missingPaymentId && !isDemo) return;
           setError(res.error ?? "Could not verify your payment.");
           return;
         }
@@ -108,7 +113,7 @@ function PaymentSuccessContent() {
       .finally(() => {
         setChecking(false);
       });
-  }, [tenantSlug, missingPaymentId, paymentId, isOrderLike]);
+  }, [tenantSlug, missingPaymentId, paymentId, isOrderLike, isDemo]);
 
   // The confirmation is not optional and is not deferred: the difference has
   // been charged, and until PayPal has the buyer's approval the agreement
@@ -188,7 +193,9 @@ function PaymentSuccessContent() {
           </CardTitle>
           <CardDescription className="mt-1 text-sm leading-relaxed text-slate-500">
             {checking
-              ? "Confirming with PayPal..."
+              ? isDemo
+                ? "Updating your plan..."
+                : "Confirming with PayPal..."
               : (error ??
                 (unverified
                   ? "We couldn't verify a pending payment or subscription on this device. Check your account page to see if your plan was already activated."
@@ -200,7 +207,9 @@ function PaymentSuccessContent() {
                       ? `Your switch to ${planName} is confirmed, and nothing was charged today. You keep your current plan${
                           effectiveDate ? ` until ${effectiveDate}` : ""
                         }.`
-                      : "Thank you for your payment! You can manage your subscription and billing information in your account settings."))}
+                      : isDemo
+                        ? `You're now on ${planName}. This is a demo, so no payment was taken.`
+                        : "Thank you for your payment! You can manage your subscription and billing information in your account settings."))}
           </CardDescription>
         </CardHeader>
 
@@ -211,7 +220,7 @@ function PaymentSuccessContent() {
                 Subscription ID
               </span>
               <span className="font-mono font-semibold text-foreground">
-                {paymentId ? paymentId : "-"}
+                {isDemo ? "Demo (no payment)" : paymentId ? paymentId : "-"}
               </span>
             </div>
             <div className="flex justify-between items-center text-xs">

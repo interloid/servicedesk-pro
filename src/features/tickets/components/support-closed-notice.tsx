@@ -65,8 +65,8 @@ export function useSupportClosed(
 }
 
 /**
- * Above the composer while support is closed: replies are held until the
- * next opening, which this names.
+ * Above the composer while support is closed: names the next opening.
+ * Replies are not blocked.
  */
 export function SupportClosedNotice({ closed }: { closed: SupportClosed }) {
   const { reason, opensAt, today } = closed;
@@ -93,8 +93,8 @@ export function SupportClosedNotice({ closed }: { closed: SupportClosed }) {
         >
           {REASONS[reason]}
           {mounted && opensAt !== null
-            ? ` Our team will resume ${formatOpeningLong(opensAt, today, dates)}. Replies are disabled until then.`
-            : " Replies are disabled until business hours resume."}
+            ? ` Our team will resume ${formatOpeningLong(opensAt, today, dates)}. You can still reply.`
+            : " You can still reply."}
         </p>
       </div>
     </div>

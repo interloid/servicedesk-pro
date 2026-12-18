@@ -67,6 +67,39 @@ describe("resolveValues", () => {
     );
   });
 
+  it("refuses demo mode in production", () => {
+    const input = { ...complete(), deployEnv: "production" };
+    input.secrets.DEMO_MODE = "true";
+    expect(resolveValues(input).errors.join()).toMatch(
+      /Demo settings are set in production: DEMO_MODE\./,
+    );
+  });
+
+  it("refuses any demo sign-in value in production", () => {
+    const input = { ...complete(), deployEnv: "production" };
+    input.vars.NEXT_PUBLIC_DEMO_LOGINS = "true";
+    input.secrets.NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD = "pw";
+    input.vars.NEXT_PUBLIC_DEMO_SOMETHING_NEW = "x";
+    input.vars.DEMO_RESET_HOURS = "1";
+    expect(resolveValues(input).errors.join()).toContain(
+      "DEMO_RESET_HOURS, NEXT_PUBLIC_DEMO_LOGINS, NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD, NEXT_PUBLIC_DEMO_SOMETHING_NEW",
+    );
+  });
+
+  it("allows empty demo values in production, and demo mode in development", () => {
+    const prod = { ...complete(), deployEnv: "production" };
+    prod.vars.DEMO_MODE = " ";
+    prod.vars.NEXT_PUBLIC_DEMO_LOGINS = "";
+    expect(resolveValues(prod).errors).toEqual([]);
+
+    const dev = complete();
+    dev.vars.DEMO_MODE = "true";
+    dev.vars.NEXT_PUBLIC_DEMO_LOGINS = "true";
+    const { values, errors } = resolveValues(dev);
+    expect(errors).toEqual([]);
+    expect(values.get("DEMO_MODE")).toBe("true");
+  });
+
   it("refuses an app pointed at another Supabase project", () => {
     const input = complete();
     input.vars.NEXT_PUBLIC_SUPABASE_URL =

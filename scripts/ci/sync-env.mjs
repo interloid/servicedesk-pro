@@ -62,6 +62,12 @@ export const MANIFEST = [
   { name: "NEXT_PUBLIC_DEMO_PASSWORD", to: "app" },
   { name: "NEXT_PUBLIC_DEMO_PLATFORM_EMAIL", to: "app" },
   { name: "NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD", to: "app" },
+  // App: demo mode (server-only). Refuses platform console writes and changes
+  // to seeded accounts, for a site whose demo passwords are public.
+  { name: "DEMO_MODE", to: "app" },
+  // Hours between demo data resets (1-24), for the banner's countdown. The
+  // reset itself is scheduled in the database: npm run demo:enable.
+  { name: "DEMO_RESET_HOURS", to: "app" },
   // App: payments and monitoring
   { name: "NEXT_PUBLIC_PAYPAL_CLIENT_ID", to: "app" },
   { name: "NEXT_PUBLIC_SENTRY_DSN", to: "app" },
@@ -154,6 +160,27 @@ export function resolveValues({ secrets, vars, deployEnv, appOnly }) {
     errors.push(
       `NEXT_PUBLIC_SUPABASE_URL points at ${host}, but this environment deploys project ${ref}.`,
     );
+  }
+
+  // Production never ships demo sign-ins, demo mode or demo resets: the demo
+  // values put seeded passwords, the platform admin's included, in the browser
+  // bundle, and a reset deletes workspaces.
+  if (deployEnv === "production") {
+    const demo = [
+      ...new Set(
+        [...Object.keys(secrets), ...Object.keys(vars)].filter(
+          (name) =>
+            (name.startsWith("DEMO_") ||
+              name.startsWith("NEXT_PUBLIC_DEMO_")) &&
+            `${secrets[name] || vars[name] || ""}`.trim(),
+        ),
+      ),
+    ].sort();
+    if (demo.length > 0) {
+      errors.push(
+        `Demo settings are set in production: ${demo.join(", ")}. Delete them from the 'production' GitHub environment.`,
+      );
+    }
   }
 
   // Development never moves real money.

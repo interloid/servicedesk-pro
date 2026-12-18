@@ -30,33 +30,48 @@ The engineering underneath is already strong: tenant isolation is proven by 266 
 
 ## Summary
 
-| Task | Tier | What                                               | Audit IDs                                 | Effort   | Needs decision   |
-| ---- | ---- | -------------------------------------------------- | ----------------------------------------- | -------- | ---------------- |
-| T01  | 1    | Upgrade DOMPurify                                  | SEC-13                                    | 15 min   | —                |
-| T02  | 1    | Retire the old cron secret                         | SEC-01                                    | 30 min   | Dashboard access |
-| T03  | 1    | Demo mode: read-only console, locked demo accounts | SEC-16                                    | 1 day    | Yes              |
-| T04  | 1    | Nightly demo data reset                            | WF-06                                     | 4–6 h    | —                |
-| T05  | 1    | Stop demo auth emails reaching real domains        | WF-10                                     | 1–2 h    | —                |
-| T06  | 1    | Custom domain and "reference build" label          | DEP-11, DOC-07                            | 2 h      | Yes              |
-| T07  | 1    | LICENSE, privacy and terms pages                   | DOC-08, DOC-09, AI-01                     | 4–6 h    | Yes              |
-| T08  | 1    | Fix the e2e stack script on macOS                  | TEST-04                                   | 30 min   | —                |
-| T09  | 2    | Staff home dashboard                               | new                                       | 1–2 days | —                |
-| T10  | 2    | Sort the ticket queue by urgency                   | DES-05                                    | 3–5 h    | —                |
-| T11  | 2    | Billing that works in the demo                     | WF-02                                     | 4–8 h    | —                |
-| T12  | 2    | Fix the demo sign-in tiles                         | WF-05, WF-11                              | 1 h      | —                |
-| T13  | 2    | One date format and consistent wording             | WF-12, DES-07                             | 1 day    | —                |
-| T14  | 2    | Phone and tablet check                             | DES-02                                    | 4 h      | —                |
-| T15  | 3    | Email to ticket                                    | new                                       | 4–6 days | Yes              |
-| T16  | 3    | AI help for agents                                 | new, AI-01, AI-05, AI-06                  | 3–5 days | Yes              |
-| T17  | 3    | Simple knowledge base                              | new, WF-11                                | 3–4 days | —                |
-| T18  | 4    | Fresh measurements and a case study                | PERF-01, PERF-05, PERF-09, DOC-04, DOC-05 | 1–2 days | —                |
-| T19  | 4    | Demo script and video                              | DOC-06                                    | 1 day    | —                |
-| T20  | 4    | Security one-pager                                 | —                                         | 3 h      | —                |
-| T21  | 4    | README screenshots and diagram                     | DOC-01, DOC-03                            | 3 h      | —                |
-| T22  | 4    | Make CI real protection                            | CI-03, CI-09, TEST-03                     | 4–6 h    | Repo admin       |
-| T23  | 5    | Close the open security gaps                       | SEC-05, SEC-06, SEC-11, SEC-15            | 1–2 days | —                |
-| T24  | 5    | Operations basics                                  | OPS-01, OPS-02, OPS-07, DEP-06, DEP-07    | 1–2 days | Dashboard access |
-| T25  | 5    | Code health                                        | ARCH-03, ARCH-09, ARCH-11, TEST-06        | 1–2 days | —                |
+| Task | Tier | What                                               | Audit IDs                                 | Effort   | Needs decision   | Completed  |
+| ---- | ---- | -------------------------------------------------- | ----------------------------------------- | -------- | ---------------- | ---------- |
+| T01  | 1    | Upgrade DOMPurify                                  | SEC-13                                    | 15 min   | —                | Yes        |
+| T02  | 1    | Retire the old cron secret                         | SEC-01                                    | 30 min   | Dashboard access | Unverified |
+| T03  | 1    | Demo mode: read-only console, locked demo accounts | SEC-16                                    | 1 day    | Yes              | Yes        |
+| T04  | 1    | Nightly demo data reset                            | WF-06                                     | 4–6 h    | —                | Yes        |
+| T05  | 1    | Stop demo auth emails reaching real domains        | WF-10                                     | 1–2 h    | —                | No         |
+| T06  | 1    | Custom domain and "reference build" label          | DEP-11, DOC-07                            | 2 h      | Yes              | Partly     |
+| T07  | 1    | LICENSE, privacy and terms pages                   | DOC-08, DOC-09, AI-01                     | 4–6 h    | Yes              | Yes        |
+| T08  | 1    | Fix the e2e stack script on macOS                  | TEST-04                                   | 30 min   | —                | Unverified |
+| T09  | 2    | Staff home dashboard                               | new                                       | 1–2 days | —                | Yes        |
+| T10  | 2    | Sort the ticket queue by urgency                   | DES-05                                    | 3–5 h    | —                | Yes        |
+| T11  | 2    | Billing that works in the demo                     | WF-02                                     | 4–8 h    | —                | Yes        |
+| T12  | 2    | Fix the demo sign-in tiles                         | WF-05, WF-11                              | 1 h      | —                | Yes        |
+| T13  | 2    | One date format and consistent wording             | WF-12, DES-07                             | 1 day    | —                | Partly     |
+| T14  | 2    | Phone and tablet check                             | DES-02                                    | 4 h      | —                | No         |
+| T15  | 3    | Email to ticket                                    | new                                       | 4–6 days | Yes              | Yes        |
+| T16  | 3    | AI help for agents                                 | new, AI-01, AI-05, AI-06                  | 3–5 days | Yes              | Partly     |
+| T17  | 3    | Simple knowledge base                              | new, WF-11                                | 3–4 days | —                | Yes        |
+| T18  | 4    | Fresh measurements and a case study                | PERF-01, PERF-05, PERF-09, DOC-04, DOC-05 | 1–2 days | —                | Partly     |
+| T19  | 4    | Demo script and video                              | DOC-06                                    | 1 day    | —                | Yes        |
+| T20  | 4    | Security one-pager                                 | —                                         | 3 h      | —                | Partly     |
+| T21  | 4    | README screenshots and diagram                     | DOC-01, DOC-03                            | 3 h      | —                | No         |
+| T22  | 4    | Make CI real protection                            | CI-03, CI-09, TEST-03                     | 4–6 h    | Repo admin       | Partly     |
+| T23  | 5    | Close the open security gaps                       | SEC-05, SEC-06, SEC-11, SEC-15            | 1–2 days | —                | Yes        |
+| T24  | 5    | Operations basics                                  | OPS-01, OPS-02, OPS-07, DEP-06, DEP-07    | 1–2 days | Dashboard access | No         |
+| T25  | 5    | Code health                                        | ARCH-03, ARCH-09, ARCH-11, TEST-06        | 1–2 days | —                | No         |
+
+### Status check, 2026-12-17 (T16–T25)
+
+Checked against the code on `feat/showcase-improve`, including uncommitted work.
+
+- **T16 Partly.** Summarise, suggest reply and triage exist with the "AI suggestion" label, a per-plan daily cap and token logging in `ai_usage_events`, and 27 eval cases in `src/features/chatbot/evals/`. Missing: the eval score recorded in `docs/` (AI-06 still FAIL in the audit).
+- **T17 Yes.** Articles with RLS, staff pages, portal Help, the assistant's `search-help-articles` tool and authz cases 90–91.
+- **T18 Partly.** The case study is a public page (`/case-study`, `src/app/case-study/page.tsx`), not `docs/case-study.md`. Missing: `@vercel/speed-insights`, Lighthouse results and a fresh k6 run; the newest load result is still 2026-11-05.
+- **T19 Yes.** `docs/demo-script.md` gives the ten-step, five-minute demo, and the README links the five role walkthrough videos (`public/*.webm`), which also play on the case study page. They are five short recordings, one per role, rather than one 2–3 minute video.
+- **T20 Partly.** The security tracker has been brought in line with the code (uncommitted). Missing: `docs/security-overview.md`.
+- **T21 No.** No `docs/images/` screenshots, and the chatbot variables aren't in the README's environment tables.
+- **T22 Partly.** `.github/dependabot.yml`, the CI e2e job and the create-and-assign test exist (CI job uncommitted). Missing (repo admin): the `main` ruleset requires no status checks, and there is no `v*` tag ruleset.
+- **T23 Yes.** Active-membership write policies, the `resendInvite` rank check, bucket MIME types, and console changes written to the audit table.
+- **T24 No.** No `/api/health` route, no request ID in `src/proxy.ts`, and `docs/deployment.md` has no backup, spend-limit or teardown sections.
+- **T25 No.** No migration indexing `attachments(ticket_id)`, `attachments(message_id)` or `memberships(user_id)`; no `deno check` in CI; no coverage thresholds; no `docs/adr/`.
 
 ## Owner decisions needed
 
@@ -460,3 +475,5 @@ Re-run the showcase audit (`/interloid-audit`). It should report:
 - no blockers
 - every audit item named in this plan either PASS or recorded as an accepted decision
 - no FAIL left anywhere in the audit
+
+**Last checked 2026-12-17: not met.** The verdict is still "Ready after fixes": blockers SEC-01 and WF-10 are open, and 10 FAILs remain. See [the re-check in the audit](showcase-audit.md#re-check-2026-12-17).

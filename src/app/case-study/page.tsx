@@ -5,21 +5,45 @@ import {
   ArrowRight,
   BellRing,
   Building2,
+  ChartLine,
   Clock,
   CreditCard,
   Database,
+  Drama,
   FlaskConical,
   Globe,
   LayoutDashboard,
+  Radio,
   ServerCog,
   ShieldCheck,
   Ticket,
   Users,
+  CloudCog,
   type LucideIcon,
 } from "lucide-react";
+import type { IconType } from "react-icons";
+import {
+  SiArgos,
+  SiGmail,
+  SiNextdotjs,
+  SiPaypal,
+  SiPostgresql,
+  SiRadixui,
+  SiReact,
+  SiSentry,
+  SiShadcnui,
+  SiSupabase,
+  SiTailwindcss,
+  SiTypescript,
+  SiVitest,
+} from "react-icons/si";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import {
+  VideoWalkthrough,
+  type Walkthrough,
+} from "@/components/marketing/video-walkthrough";
 import { PlatformName } from "@/components/shared/platform-brand";
 import { siteConfig } from "@/config/site";
 import { getCachedPlatformSettings } from "@/features/platform-admin/services/platform-settings.service";
@@ -93,6 +117,40 @@ const HEADLINES: Headline[] = [
     value: "61 ms",
     label: "p95 for staff pages in that same run",
     source: "k6, local build, 2026-11-05",
+  },
+];
+
+// Screen recordings in public/, in the order a demo would show them.
+const WALKTHROUGHS: Walkthrough[] = [
+  {
+    src: "/tenant_admin.webm",
+    title: "Running a workspace",
+    role: "Workspace admin",
+    body: "The staff app as a workspace admin: Home, the ticket queue and the team.",
+  },
+  {
+    src: "/tenant_admin_policy.webm",
+    title: "Setting SLA policies",
+    role: "Workspace admin",
+    body: "First-response and resolution targets per priority, with business hours and holidays.",
+  },
+  {
+    src: "/customer_portal.webm",
+    title: "The customer portal",
+    role: "Customer",
+    body: "A customer raises and follows their own requests in the workspace's branded portal.",
+  },
+  {
+    src: "/bill_admin.webm",
+    title: "Plans and billing",
+    role: "Billing admin",
+    body: "The workspace's plan, invoices and payment details.",
+  },
+  {
+    src: "/platform_admin.webm",
+    title: "The platform console",
+    role: "Platform admin",
+    body: "The operator's view across every workspace: its users, plans, billing and audit.",
   },
 ];
 
@@ -271,20 +329,54 @@ const NEXT_STEPS = [
   "Report a temporary lookup failure as an error to retry, not as “not found”.",
 ];
 
-const STACK = [
-  { area: "App", items: ["Next.js 16", "React 19", "TypeScript"] },
+type StackItem = { name: string; icon: IconType | LucideIcon };
+
+// Brand logos from Simple Icons (react-icons/si). Lucide stands in where there
+// is no logo: Recharts, Playwright (its theatre masks), and the parts that
+// aren't products of their own.
+const STACK: { area: string; items: StackItem[] }[] = [
+  {
+    area: "App",
+    items: [
+      { name: "Next.js 16", icon: SiNextdotjs },
+      { name: "React 19", icon: SiReact },
+      { name: "TypeScript", icon: SiTypescript },
+    ],
+  },
   {
     area: "UI",
-    items: ["Tailwind CSS 4", "shadcn/ui", "Radix UI", "Recharts"],
+    items: [
+      { name: "Tailwind CSS 4", icon: SiTailwindcss },
+      { name: "shadcn/ui", icon: SiShadcnui },
+      { name: "Radix UI", icon: SiRadixui },
+      { name: "Recharts", icon: ChartLine },
+    ],
   },
   {
     area: "Backend",
-    items: ["Postgres + RLS", "Supabase Auth", "Realtime", "Edge Functions"],
+    items: [
+      { name: "Postgres + RLS", icon: SiPostgresql },
+      { name: "Supabase Auth", icon: SiSupabase },
+      { name: "Realtime", icon: Radio },
+      { name: "Edge Functions", icon: CloudCog },
+    ],
   },
-  { area: "Payments and email", items: ["PayPal", "Gmail API"] },
+  {
+    area: "Payments and email",
+    items: [
+      { name: "PayPal", icon: SiPaypal },
+      { name: "Gmail API", icon: SiGmail },
+    ],
+  },
   {
     area: "Quality",
-    items: ["Vitest", "SQL authz suite", "Playwright", "Argos", "Sentry"],
+    items: [
+      { name: "Vitest", icon: SiVitest },
+      { name: "SQL authz suite", icon: ShieldCheck },
+      { name: "Playwright", icon: Drama },
+      { name: "Argos", icon: SiArgos },
+      { name: "Sentry", icon: SiSentry },
+    ],
   },
 ];
 
@@ -415,10 +507,26 @@ export default async function CaseStudyPage() {
           </div>
         </section>
 
+        {/* Video walkthrough */}
+        <section
+          aria-labelledby="walkthrough"
+          className="border-t border-border py-16 sm:py-24 lg:py-28"
+        >
+          <div className={CONTAINER}>
+            <SectionIntro
+              id="walkthrough"
+              eyebrow="Video walkthrough"
+              title="See each role at work"
+              lead="Short screen recordings of the reference build, one for each kind of user. The data in them is fictional demo data."
+            />
+            <VideoWalkthrough videos={WALKTHROUGHS} />
+          </div>
+        </section>
+
         {/* Challenge */}
         <section
           aria-labelledby="challenge"
-          className="border-t border-border bg-[#F8FAFC] py-20 sm:py-28"
+          className="border-t border-border bg-[#F8FAFC] py-16 sm:py-24 lg:py-28"
         >
           <div className={CONTAINER}>
             <SectionIntro
@@ -434,7 +542,7 @@ export default async function CaseStudyPage() {
         {/* Solution */}
         <section
           aria-labelledby="solution"
-          className="border-t border-border py-20 sm:py-28"
+          className="border-t border-border py-16 sm:py-24 lg:py-28"
         >
           <div className={CONTAINER}>
             <SectionIntro
@@ -453,7 +561,7 @@ export default async function CaseStudyPage() {
         {/* Architecture */}
         <section
           aria-labelledby="architecture"
-          className="border-t border-border bg-[#F8FAFC] py-20 sm:py-28"
+          className="border-t border-border bg-[#F8FAFC] py-16 sm:py-24 lg:py-28"
         >
           <div className={CONTAINER}>
             <SectionIntro
@@ -463,20 +571,22 @@ export default async function CaseStudyPage() {
               lead="Pages and Server Actions use the signed-in user's own token, so the database applies row-level security to every read and write."
             />
 
-            <ol className="grid gap-3 lg:grid-cols-5 lg:gap-0">
+            <ol className="grid gap-3 xl:grid-cols-5 xl:gap-0">
               {ARCHITECTURE.map((stage, index) => (
                 <li
                   key={stage.title}
-                  className="flex flex-col items-stretch lg:flex-row"
+                  className="flex flex-col items-stretch xl:flex-row"
                 >
-                  <div className="flex-1 rounded-xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                    <p className="font-mono text-[11px] font-medium tracking-wider text-brand-accent uppercase">
-                      {String(index + 1).padStart(2, "0")}
-                    </p>
-                    <h3 className="mt-1 text-sm font-semibold text-foreground">
-                      {stage.title}
-                    </h3>
-                    <ul className="mt-3 space-y-1.5">
+                  <div className="flex-1 rounded-xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:grid md:grid-cols-[12rem_1fr] md:gap-x-8 xl:block">
+                    <div>
+                      <p className="font-mono text-[11px] font-medium tracking-wider text-brand-accent uppercase">
+                        {String(index + 1).padStart(2, "0")}
+                      </p>
+                      <h3 className="mt-1 text-sm font-semibold text-foreground">
+                        {stage.title}
+                      </h3>
+                    </div>
+                    <ul className="mt-3 space-y-1.5 md:mt-0 xl:mt-3">
                       {stage.items.map((item) => (
                         <li
                           key={item}
@@ -490,10 +600,10 @@ export default async function CaseStudyPage() {
                   {index < ARCHITECTURE.length - 1 && (
                     <span
                       aria-hidden
-                      className="flex items-center justify-center py-1 text-brand-400 lg:px-1.5 lg:py-0"
+                      className="flex items-center justify-center py-1 text-brand-400 xl:px-1.5 xl:py-0"
                     >
-                      <ArrowDown className="size-4 lg:hidden" />
-                      <ArrowRight className="hidden size-4 lg:block" />
+                      <ArrowDown className="size-4 xl:hidden" />
+                      <ArrowRight className="hidden size-4 xl:block" />
                     </span>
                   )}
                 </li>
@@ -529,7 +639,7 @@ export default async function CaseStudyPage() {
         {/* Decisions */}
         <section
           aria-labelledby="decisions"
-          className="border-t border-border py-20 sm:py-28"
+          className="border-t border-border py-16 sm:py-24 lg:py-28"
         >
           <div className={CONTAINER}>
             <SectionIntro
@@ -544,7 +654,7 @@ export default async function CaseStudyPage() {
         {/* Results */}
         <section
           aria-labelledby="results"
-          className="border-t border-border bg-[#F8FAFC] py-20 sm:py-28"
+          className="border-t border-border bg-[#F8FAFC] py-16 sm:py-24 lg:py-28"
         >
           <div className={CONTAINER}>
             <SectionIntro
@@ -554,7 +664,29 @@ export default async function CaseStudyPage() {
               lead="Each result is dated. Load figures come from a local production build on one machine: they compare builds and find weak points, and are not production capacity."
             />
 
-            <div className="overflow-x-auto rounded-xl border border-border bg-white">
+            <ul className="space-y-3 md:hidden">
+              {RESULTS.map((row) => (
+                <li
+                  key={row.check}
+                  className="rounded-xl border border-border bg-white p-5"
+                >
+                  <p className="text-sm font-medium text-foreground">
+                    {row.check}
+                  </p>
+                  <p className="mt-2 text-lg font-semibold text-foreground tabular-nums">
+                    {row.result}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] tracking-wide text-slate-400 uppercase tabular-nums">
+                    {row.date}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                    {row.notes}
+                  </p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto rounded-xl border border-border bg-white md:block">
               <table className="w-full min-w-[42rem] text-left text-sm">
                 <caption className="sr-only">
                   Test and load results with their dates
@@ -631,7 +763,7 @@ export default async function CaseStudyPage() {
         {/* Stack */}
         <section
           aria-labelledby="stack"
-          className="border-t border-border py-20 sm:py-28"
+          className="border-t border-border py-16 sm:py-24 lg:py-28"
         >
           <div className={CONTAINER}>
             <SectionIntro id="stack" eyebrow="Tech stack" title="Built with" />
@@ -642,12 +774,16 @@ export default async function CaseStudyPage() {
                     {area}
                   </dt>
                   <dd className="mt-3 flex flex-wrap gap-1.5">
-                    {items.map((item) => (
+                    {items.map(({ name, icon: Icon }) => (
                       <span
-                        key={item}
-                        className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"
+                        key={name}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"
                       >
-                        {item}
+                        <Icon
+                          className="size-3.5 shrink-0 text-slate-500"
+                          aria-hidden
+                        />
+                        {name}
                       </span>
                     ))}
                   </dd>
@@ -662,7 +798,7 @@ export default async function CaseStudyPage() {
         </section>
 
         {/* Closing call to action */}
-        <section className={`${CONTAINER} pb-20 sm:pb-28`}>
+        <section className={`${CONTAINER} pb-16 sm:pb-24 lg:pb-28`}>
           <div className="relative isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-2xl bg-brand-950 p-8 text-white ring-1 ring-brand-800 sm:p-10 lg:flex-row lg:items-center">
             <div
               aria-hidden

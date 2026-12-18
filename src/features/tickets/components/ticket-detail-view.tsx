@@ -581,7 +581,7 @@ export default function TicketDetailView({
       ]
     : messages;
 
-  // Outside the policy's business hours the composer is locked.
+  // Outside the policy's business hours a notice says so; replies still go.
   const supportClosed = useSupportClosed(slaPolicy?.calendar);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionActive, setMentionActive] = useState(false);
@@ -782,7 +782,6 @@ export default function TicketDetailView({
   };
 
   const handleSendReply = () => {
-    if (supportClosed) return;
     if (!replyText.trim() && pendingFiles.length === 0) return;
     const tooLarge = attachmentsError(pendingFiles);
     if (tooLarge) {
@@ -952,7 +951,7 @@ export default function TicketDetailView({
       replyText.trim() || pendingFiles.length > 0
         ? replyInputRef.current?.focus()
         : startComposing("public"),
-    !isClosed && !supportClosed,
+    !isClosed,
   );
 
   const savePriority = (val: TicketPriority) => {
@@ -1378,7 +1377,6 @@ export default function TicketDetailView({
                       variant="ghost"
                       aria-pressed={replyType === "public"}
                       onClick={() => setReplyType("public")}
-                      disabled={!!supportClosed}
                       className={cn(
                         "h-8 gap-1.5 rounded-md px-3 text-xs font-semibold transition-all",
                         replyType === "public"
@@ -1394,7 +1392,6 @@ export default function TicketDetailView({
                       variant="ghost"
                       aria-pressed={replyType === "internal"}
                       onClick={() => setReplyType("internal")}
-                      disabled={!!supportClosed}
                       className={cn(
                         "h-8 gap-1.5 rounded-md px-3 text-xs font-semibold transition-all",
                         replyType === "internal"
@@ -1410,7 +1407,6 @@ export default function TicketDetailView({
                     state={aiAssist}
                     pending={suggestingReply}
                     onClick={suggestReply}
-                    disabled={!!supportClosed}
                     className="sm:ml-auto"
                   >
                     Suggest reply
@@ -1486,13 +1482,10 @@ export default function TicketDetailView({
                       onKeyDown={handleReplyKeyDown}
                       onPaste={handleReplyPaste}
                       maxLength={TICKET_REPLY_MAX}
-                      disabled={!!supportClosed}
                       placeholder={
-                        supportClosed
-                          ? "Replies are disabled while support is closed."
-                          : replyType === "internal"
-                            ? "Visible to your team only - context, root cause, next steps."
-                            : `Write a reply to ${ticket.requester_name || "John Doe"}...`
+                        replyType === "internal"
+                          ? "Visible to your team only - context, root cause, next steps."
+                          : `Write a reply to ${ticket.requester_name || "John Doe"}...`
                       }
                       className="block max-h-40 min-h-16 w-full flex-1 resize-none overflow-y-auto rounded-lg border-0 bg-transparent px-3 py-2 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:outline-none focus:ring-0 focus-visible:ring-0 disabled:cursor-not-allowed sm:text-sm"
                     />
@@ -1509,7 +1502,6 @@ export default function TicketDetailView({
                       variant="ghost"
                       size="icon"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={!!supportClosed}
                       aria-label="Attach files"
                       title="Attach files"
                       className="mb-1.5 size-8 shrink-0 text-slate-500 hover:text-slate-800"
@@ -1596,7 +1588,6 @@ export default function TicketDetailView({
                     onClick={handleSendReply}
                     disabled={
                       isReplying ||
-                      !!supportClosed ||
                       (!replyText.trim() && pendingFiles.length === 0)
                     }
                     className={cn(

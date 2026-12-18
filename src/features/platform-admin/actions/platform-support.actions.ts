@@ -8,6 +8,8 @@ import {
   supportStatusSchema,
 } from "@/features/support/schemas";
 
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
 import {
   getPlatformSupportRequest,
@@ -54,6 +56,8 @@ export async function replyPlatformSupportAction(
   input: unknown,
 ): Promise<ActionResult> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = supportReplySchema.safeParse(input);
 
   if (!parsed.success) {
@@ -82,6 +86,8 @@ export async function setPlatformSupportStatusAction(
   input: unknown,
 ): Promise<ActionResult> {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = supportStatusSchema.safeParse(input);
 
   if (!parsed.success) {

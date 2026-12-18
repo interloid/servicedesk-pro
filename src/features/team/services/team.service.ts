@@ -4,6 +4,7 @@ import type { MembershipRole } from "@/types/team-members";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { DEMO_DISABLED_MESSAGE, isDemoMode } from "@/lib/demo-mode";
 import { enqueueEmail } from "@/lib/email/email-queue";
 import {
   createAuditedAdminClient,
@@ -871,6 +872,23 @@ export async function resendInvite(values: ResendInviteValues): Promise<void> {
     });
   }
 
+  // The same rank rule as inviteMember: a Manager can't invite someone as a
+  // Workspace Admin or Billing Admin, so they can't resend that invite either.
+  // An unrecognised role is treated as admin-only.
+  const invitedRole = ROLE_FROM_DB[member.role];
+
+  if (
+    actor.role !== "Workspace Admin" &&
+    (!invitedRole || ADMIN_ONLY_ROLES.includes(invitedRole))
+  ) {
+    throw new TeamError(
+      `Only a Workspace Admin can resend an invite to ${
+        invitedRole ? roleWithArticle(invitedRole) : "this role"
+      }.`,
+      { status: 403, code: "action-not-allowed" },
+    );
+  }
+
   if (member.status !== "invited") {
     throw new TeamError("Only a pending invitation can be resent.", {
       status: 409,
@@ -1179,6 +1197,15 @@ export async function transferOwnership(
   values: TransferOwnershipValues,
 ): Promise<void> {
   const actor = await requireActor();
+
+  // The seeded owner signs in from a public demo button; handing the
+  // workspace away would leave that button without an owner to show.
+  if (isDemoMode()) {
+    throw new TeamError(DEMO_DISABLED_MESSAGE, {
+      status: 403,
+      code: "action-not-allowed",
+    });
+  }
 
   const supabase = await createSupabaseServerClient();
 

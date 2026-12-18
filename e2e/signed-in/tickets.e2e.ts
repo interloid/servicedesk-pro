@@ -134,6 +134,22 @@ test("the customer sees a reply but never an internal note", async ({
   await customer.close();
 });
 
+test("staff create a ticket and assign it to an agent", async ({ page }) => {
+  const subject = uniqueSubject("assign");
+  await createAndOpenTicket(page, subject);
+
+  const agent = /Stephanie Mitchell/;
+  await page.getByRole("combobox", { name: "Assignee" }).click();
+  await page.getByRole("option", { name: agent }).click();
+  await expect(page.getByText(/^Ticket assigned to Stephanie/)).toBeVisible();
+
+  // Saved, not just shown: still assigned after a reload.
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Assignee" })).toHaveText(
+    agent,
+  );
+});
+
 test("resolving a ticket offers reopen, which puts it back in progress", async ({
   page,
 }) => {

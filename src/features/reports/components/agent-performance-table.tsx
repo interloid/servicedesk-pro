@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/shared/person-avatar";
 import { AgentLoadMetric } from "../types/types";
 
-type SortKey = "name" | "open" | "solved" | "reply" | "sla" | "csat";
+export type SortKey = "name" | "open" | "solved" | "reply" | "sla" | "csat";
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Agent" },
@@ -66,17 +66,25 @@ function slaBarColor(pct: number): string {
   return "bg-red-500";
 }
 
+export type AgentSort = { key: SortKey; dir: "asc" | "desc" };
+
+export const DEFAULT_AGENT_SORT: AgentSort = { key: "open", dir: "desc" };
+
 export function AgentPerformanceTable({
   agents,
   className,
+  sort: sortProp,
+  onSortChange,
 }: {
   agents: AgentLoadMetric[];
   className?: string;
+  /** Controlled sort; left out, the table keeps its own. */
+  sort?: AgentSort;
+  onSortChange?: (sort: AgentSort) => void;
 }) {
   const [term, setTerm] = React.useState("");
-  const [sort, setSort] = React.useState<{ key: SortKey; dir: "asc" | "desc" }>(
-    { key: "open", dir: "desc" },
-  );
+  const [ownSort, setOwnSort] = React.useState<AgentSort>(DEFAULT_AGENT_SORT);
+  const sort = sortProp ?? ownSort;
 
   const rows = React.useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -100,12 +108,14 @@ export function AgentPerformanceTable({
     });
   }, [agents, term, sort]);
 
-  const toggleSort = (key: SortKey) =>
-    setSort((current) =>
-      current.key === key
-        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
-        : { key, dir: key === "name" ? "asc" : "desc" },
-    );
+  const toggleSort = (key: SortKey) => {
+    const next: AgentSort =
+      sort.key === key
+        ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "name" ? "asc" : "desc" };
+    setOwnSort(next);
+    onSortChange?.(next);
+  };
 
   return (
     <Card

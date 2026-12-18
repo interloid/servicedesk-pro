@@ -3,7 +3,10 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
+import { recordPlatformAudit } from "../services/platform-audit.service";
 import {
   PLATFORM_SETTINGS_TAG,
   updatePlatformSettings,
@@ -40,6 +43,8 @@ export async function savePlatformSettingsAction(input: unknown): Promise<
     }
 > {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = settingsSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -60,6 +65,21 @@ export async function savePlatformSettingsAction(input: unknown): Promise<
       message: userErrorMessage(error, "Couldn't save the settings."),
     };
   }
+
+  await recordPlatformAudit(admin, {
+    tenantId: null,
+    action: "update",
+    entity: "platform_settings",
+    entityId: null,
+    summary: "Updated the platform settings",
+    meta: {
+      platform_name: parsed.data.platformName,
+      support_email: parsed.data.supportEmail,
+      allow_signups: parsed.data.allowSignups,
+      maintenance_mode: parsed.data.maintenanceMode,
+      payment_grace_days: parsed.data.paymentGraceDays,
+    },
+  });
 
   // The name and support email show on every page, tenant and public alike.
   updateTag(PLATFORM_SETTINGS_TAG);

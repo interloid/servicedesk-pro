@@ -434,6 +434,9 @@ const ENTITY_LABELS: Record<string, string> = {
   sla_event: "SLA clock",
   support_request: "Support request",
   workspace: "Workspace",
+  plan: "Plan",
+  role: "Role",
+  platform_settings: "Platform settings",
 };
 
 function toRelated(row: AuditRow, meta: Record<string, unknown>) {

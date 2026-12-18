@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { rateLimit } from "@/lib/rate-limit";
 
+import { demoRefusal } from "@/lib/demo-mode";
+
 import { requirePlatformAdmin } from "../services/platform-access";
 import {
   listTenantInvoices,
@@ -75,6 +77,8 @@ export async function refundTenantInvoiceAction(input: unknown): Promise<
     }
 > {
   const admin = await requirePlatformAdmin();
+  const demo = demoRefusal();
+  if (demo) return demo;
   const parsed = refundSchema.safeParse(input);
 
   if (!parsed.success) {

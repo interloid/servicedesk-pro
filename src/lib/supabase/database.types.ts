@@ -151,7 +151,7 @@ export type Database = {
           meta_json: Json | null;
           module: string;
           result: string;
-          tenant_id: string;
+          tenant_id: string | null;
           user_agent: string | null;
         };
         Insert: {
@@ -165,7 +165,7 @@ export type Database = {
           meta_json?: Json | null;
           module?: string;
           result?: string;
-          tenant_id: string;
+          tenant_id?: string | null;
           user_agent?: string | null;
         };
         Update: {
@@ -179,7 +179,7 @@ export type Database = {
           meta_json?: Json | null;
           module?: string;
           result?: string;
-          tenant_id?: string;
+          tenant_id?: string | null;
           user_agent?: string | null;
         };
         Relationships: [

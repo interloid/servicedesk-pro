@@ -50,7 +50,7 @@ export function PortalShell({
     // globals.css (a full-width, visible bar instead of the app's thin one).
     <div
       data-portal-root
-      className="group/portal flex min-h-dvh flex-col bg-background has-data-portal-fill:h-dvh has-data-portal-fill:min-h-136"
+      className="group/portal flex min-h-[calc(100dvh-var(--demo-bar-h,0px))] flex-col bg-background has-data-portal-fill:h-[calc(100dvh-var(--demo-bar-h,0px))] has-data-portal-fill:min-h-136"
     >
       <BrandTheme
         primary={tenant.primaryColor}

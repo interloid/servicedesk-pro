@@ -67,6 +67,11 @@ import {
   nextWorkingStart,
 } from "@/features/tickets/lib/sla-calendar";
 import type { PortalSupportClosed } from "@/features/portal/support-closed";
+import {
+  DEMO_DISABLED_MESSAGE,
+  isDemoMode,
+  isSeededAccount,
+} from "@/lib/demo-mode";
 
 /**
  * The `type` a portal sign-in link may legitimately carry. Anything else is
@@ -951,6 +956,12 @@ export async function setPortalPassword(password: string): Promise<void> {
 
   if (!user) {
     throw new PortalError("Your session has expired.", "not_signed_in");
+  }
+
+  // A demo site hands every visitor the seeded passwords; one changed here
+  // would lock the next visitor out.
+  if (isDemoMode() && isSeededAccount(user)) {
+    throw new PortalError(DEMO_DISABLED_MESSAGE, "validation");
   }
 
   const { error } = await supabase.auth.updateUser({ password });
