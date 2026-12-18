@@ -14,6 +14,8 @@ import {
   defaultSlaPolicyId,
   kbArticleId,
   seededTicketId,
+  supportRequestId,
+  tenantIdOf,
 } from "../support/db";
 
 const CUSTOMER = "jasmine.patel@gulfcoastfab.com";
@@ -62,8 +64,16 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
     { route: "/platform/health", path: "/platform/health" },
     { route: "/platform/logs", path: "/platform/logs" },
     { route: "/platform/plans", path: "/platform/plans" },
+    { route: "/platform/roles", path: "/platform/roles" },
     { route: "/platform/settings", path: "/platform/settings" },
     { route: "/platform/tenants", path: "/platform/tenants" },
+    {
+      // No support request grants access to the seeded workspace, so this
+      // checks the "no access" screen rather than the view itself.
+      route: "/platform/tenants/[tenantId]/in-person-view",
+      path: async () =>
+        `/platform/tenants/${await tenantIdOf(T)}/in-person-view`,
+    },
     { route: "/platform/users", path: "/platform/users" },
     { route: "/[tenantSlug]/account/billing", path: `/${T}/account/billing` },
     {
@@ -97,6 +107,24 @@ const ROUTES: Partial<Record<"anonymous" | AccountName, Route[]>> = {
       path: `/${T}/settings/notifications`,
     },
     { route: "/[tenantSlug]/settings/team", path: `/${T}/settings/team` },
+    {
+      route: "/[tenantSlug]/settings/channels",
+      path: `/${T}/settings/channels`,
+    },
+    {
+      route: "/[tenantSlug]/settings/channels/gmail",
+      path: `/${T}/settings/channels/gmail`,
+    },
+    { route: "/[tenantSlug]/support", path: `/${T}/support` },
+    { route: "/[tenantSlug]/support/new", path: `/${T}/support/new` },
+    {
+      route: "/[tenantSlug]/support/requests",
+      path: `/${T}/support/requests`,
+    },
+    {
+      route: "/[tenantSlug]/support/requests/[requestId]",
+      path: async () => `/${T}/support/requests/${await supportRequestId(T)}`,
+    },
     { route: "/[tenantSlug]/sla", path: `/${T}/sla` },
     { route: "/[tenantSlug]/sla/new", path: `/${T}/sla/new` },
     {

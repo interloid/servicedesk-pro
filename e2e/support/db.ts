@@ -98,3 +98,48 @@ export async function kbArticleId(
 
   return data.id;
 }
+
+export async function tenantIdOf(tenantSlug: string): Promise<string> {
+  const { data, error } = await db
+    .from("tenants")
+    .select("id")
+    .eq("slug", tenantSlug)
+    .single();
+
+  if (error) throw new Error(`No tenant ${tenantSlug}: ${error.message}`);
+
+  return data.id;
+}
+
+/**
+ * A support request of the workspace. The seed has none, so the first call adds
+ * one, without workspace access, and later calls reuse it.
+ */
+export async function supportRequestId(tenantSlug: string): Promise<string> {
+  const tenantId = await tenantIdOf(tenantSlug);
+  const { data: existing, error: readError } = await db
+    .from("support_requests")
+    .select("id")
+    .eq("tenant_id", tenantId)
+    .limit(1)
+    .maybeSingle();
+
+  if (readError) {
+    throw new Error(`Could not read support requests: ${readError.message}`);
+  }
+  if (existing) return existing.id;
+
+  const { data, error } = await db
+    .from("support_requests")
+    .insert({
+      tenant_id: tenantId,
+      subject: "E2E route check",
+      description: "Created by the e2e route test so the page has a request.",
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(`Could not add support request: ${error.message}`);
+
+  return data.id;
+}

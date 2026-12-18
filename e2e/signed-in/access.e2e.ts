@@ -143,10 +143,13 @@ test.describe("roles", () => {
   test.describe("customer", () => {
     test.use({ storageState: sessionFile("proCustomer") });
 
-    test("is refused the staff app", async ({ page }) => {
+    // The proxy sends a signed-in customer to their own portal, not /unauthorized.
+    test("is sent from the staff app to their portal", async ({ page }) => {
       await page.goto(`/${PRO_TENANT}/tickets`);
 
-      await expect(page).toHaveURL(/\/unauthorized/);
+      await expect(page).toHaveURL(
+        new RegExp(`/${PRO_TENANT}/portal/requests$`),
+      );
     });
   });
 });
