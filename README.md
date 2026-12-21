@@ -790,13 +790,15 @@ Check these before relying on the related feature. This list was last reviewed o
 
 ## More documentation
 
-| Document                                                                      | Use it for                                  |
-| ----------------------------------------------------------------------------- | ------------------------------------------- |
-| [Demo script](docs/demo-script.md)                                            | Giving the five-minute client demo          |
-| [Security architecture](docs/security/security-architecture.md)               | System design and trust boundaries          |
-| [Security assessment](docs/security/application-security-assessment.md)       | Detailed findings                           |
-| [Remediation tracker](docs/security/security-remediation-tracker.md)          | Status of each finding. Next ID: `SEC-036`. |
-| [Security testing methodology](docs/security/security-testing-methodology.md) | How security testing is done                |
-| [Tenant isolation tests](docs/security/tenant-isolation-tests.md)             | Isolation test cases                        |
-| [PayPal card metadata](docs/paypal-card-metadata.md)                          | How cards are taken, and what data exists   |
-| [Code reviews](docs/reviews/)                                                 | Past reviews and their fix tracking tables  |
+| Document                                                                      | Use it for                                    |
+| ----------------------------------------------------------------------------- | --------------------------------------------- |
+| [Demo script](docs/demo-script.md)                                            | Giving the five-minute client demo            |
+| [Security architecture](docs/security/security-architecture.md)               | System design and trust boundaries            |
+| [Security assessment](docs/security/application-security-assessment.md)       | Detailed findings                             |
+| [Remediation tracker](docs/security/security-remediation-tracker.md)          | Status of each finding. Next ID: `SEC-036`.   |
+| [Security testing methodology](docs/security/security-testing-methodology.md) | How security testing is done                  |
+| [Tenant isolation tests](docs/security/tenant-isolation-tests.md)             | Isolation test cases                          |
+| [PayPal card metadata](docs/paypal-card-metadata.md)                          | How cards are taken, and what data exists     |
+| [Code reviews](docs/reviews/)                                                 | Past reviews and their fix tracking tables    |
+| [Contributing](CONTRIBUTING.md)                                               | Branches, commits, checks and pull requests   |
+| [Code of conduct](CODE_OF_CONDUCT.md)                                         | Expected behaviour and how to report problems |
