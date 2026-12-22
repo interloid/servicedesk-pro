@@ -10,7 +10,8 @@
  *                          (1-24) are set, so no other project ever resets
  *   npm run demo:disable   stop resetting and drop the copy
  *   npm run demo:reset     reset every workspace to the copy now; with
- *                          -- --changed, only those a visitor has changed
+ *                          -- --changed, only those a visitor has changed.
+ *                          Also refuses unless DEMO_MODE=true
  *   npm run demo:status    when the copy was taken, the schedule, the last
  *                          run, and which workspaces have changed
  *
@@ -25,10 +26,24 @@ import { createClient } from "@supabase/supabase-js";
 const COMMANDS = {
   enable: () => rpc("demo_enable", { p_hours: demoResetHours() }),
   disable: () => rpc("demo_disable"),
-  reset: () =>
-    rpc("demo_reset_now", { p_all: !process.argv.includes("--changed") }),
+  reset: () => {
+    assertDemoMode();
+    return rpc("demo_reset_now", {
+      p_all: !process.argv.includes("--changed"),
+    });
+  },
   status: () => rpc("demo_status"),
 };
+
+/** Disable and status work in any mode, so a leftover schedule can be stopped. */
+function assertDemoMode() {
+  if (process.env.DEMO_MODE?.trim() !== "true") {
+    throw new Error(
+      "Refusing: DEMO_MODE is not true. The reset is for demo sites only; " +
+        "set DEMO_MODE=true and DEMO_RESET_HOURS first.",
+    );
+  }
+}
 
 /**
  * The reset is for demo sites only. Without DEMO_MODE=true and a valid
@@ -37,12 +52,7 @@ const COMMANDS = {
  * schedule by accident.
  */
 function demoResetHours() {
-  if (process.env.DEMO_MODE?.trim() !== "true") {
-    throw new Error(
-      "Refusing: DEMO_MODE is not true. The reset is for demo sites only; " +
-        "set DEMO_MODE=true and DEMO_RESET_HOURS first.",
-    );
-  }
+  assertDemoMode();
   const value = process.env.DEMO_RESET_HOURS?.trim() ?? "";
   const hours = /^\d+$/.test(value) ? Number(value) : NaN;
   if (!(hours >= 1 && hours <= 24)) {

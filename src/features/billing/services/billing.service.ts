@@ -7,7 +7,7 @@ import {
   getTenantIdBySlug,
 } from "@/features/tenancy/services/tenant-resolver";
 import { userErrorMessage } from "@/lib/user-error";
-import { isDemoMode } from "@/lib/demo-mode";
+import { DEMO_DISABLED_MESSAGE, isDemoMode } from "@/lib/demo-mode";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/uuid";
 
@@ -782,6 +782,11 @@ export async function cancelSubscription(
       success: false,
       error: "You don't have billing permissions for this workspace.",
     };
+  }
+
+  // A demo workspace has no real PayPal agreement to cancel.
+  if (isDemoMode()) {
+    return { success: false, error: DEMO_DISABLED_MESSAGE };
   }
 
   try {

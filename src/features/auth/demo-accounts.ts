@@ -9,11 +9,12 @@ import {
 } from "lucide-react";
 
 /**
- * One-click demo sign-ins for the login page, shown only when demo mode is on
- * (NEXT_PUBLIC_DEMO_LOGINS=true) and a demo password is set. These are the
- * throwaway accounts scripts/seed-tenants.mjs creates (the same ones the e2e
- * suite uses, see e2e/support/accounts.ts). NEXT_PUBLIC_* values ship to the
- * browser, so never turn this on for a site with real accounts.
+ * One-click demo sign-ins for the login page. The passwords come from the
+ * server (./demo-credentials.ts), which hands them over only when
+ * NEXT_PUBLIC_DEMO_LOGINS is true. These are the throwaway accounts
+ * scripts/seed-tenants.mjs creates (the same ones the e2e suite uses, see
+ * e2e/support/accounts.ts). The login page shows them to every visitor, so
+ * never turn it on with real accounts.
  *
  * Every role signs in on the same form; the server sends each account to its
  * workspace, its support portal (customers) or the platform console.
@@ -44,14 +45,21 @@ export type DemoAccount = {
   tint: string;
 };
 
-// Read as literals so Next.js can inline them into the browser bundle.
-const ENABLED = process.env.NEXT_PUBLIC_DEMO_LOGINS === "true";
-const PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
-const PLATFORM_EMAIL = process.env.NEXT_PUBLIC_DEMO_PLATFORM_EMAIL ?? "";
-const PLATFORM_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD ?? "";
+export type DemoCredentials = {
+  /** Shared by every seeded workspace account. */
+  password: string;
+  /** Both empty when the Platform Admin tile isn't offered. */
+  platformEmail: string;
+  platformPassword: string;
+};
 
-function buildAccounts(): DemoAccount[] {
-  if (!ENABLED || !PASSWORD) return [];
+/** The tiles to show: none without credentials (NEXT_PUBLIC_DEMO_LOGINS off). */
+export function buildDemoAccounts(
+  credentials: DemoCredentials | null,
+): DemoAccount[] {
+  if (!credentials) return [];
+
+  const { password, platformEmail, platformPassword } = credentials;
 
   const accounts: DemoAccount[] = [
     {
@@ -72,7 +80,7 @@ function buildAccounts(): DemoAccount[] {
         landsOn: "the home screen",
       },
       email: "nicole.sanders@cedarhealthgroup.com",
-      password: PASSWORD,
+      password,
       icon: ShieldCheck,
       tint: "bg-brand-50 text-brand-700",
     },
@@ -94,7 +102,7 @@ function buildAccounts(): DemoAccount[] {
         landsOn: "the home screen",
       },
       email: "emily.johnson@juniperridgeenergy.com",
-      password: PASSWORD,
+      password,
       icon: UsersRound,
       tint: "bg-violet-50 text-violet-600",
     },
@@ -116,7 +124,7 @@ function buildAccounts(): DemoAccount[] {
         landsOn: "the home screen",
       },
       email: "stephanie.mitchell@cedarhealthgroup.com",
-      password: PASSWORD,
+      password,
       icon: Headset,
       tint: "bg-sky-50 text-sky-600",
     },
@@ -137,7 +145,7 @@ function buildAccounts(): DemoAccount[] {
         landsOn: "the billing page",
       },
       email: "ryan.nguyen@cedarhealthgroup.com",
-      password: PASSWORD,
+      password,
       icon: CreditCard,
       tint: "bg-emerald-50 text-emerald-600",
     },
@@ -159,13 +167,13 @@ function buildAccounts(): DemoAccount[] {
         landsOn: "the support portal",
       },
       email: "dana.whitfield@northfieldclinic.com",
-      password: PASSWORD,
+      password,
       icon: LifeBuoy,
       tint: "bg-amber-50 text-amber-600",
     },
   ];
 
-  if (PLATFORM_EMAIL && PLATFORM_PASSWORD) {
+  if (platformEmail && platformPassword) {
     accounts.push({
       role: "Platform Admin",
       description: "Manages every workspace, plan and billing",
@@ -182,8 +190,8 @@ function buildAccounts(): DemoAccount[] {
         ],
         landsOn: "the platform console",
       },
-      email: PLATFORM_EMAIL,
-      password: PLATFORM_PASSWORD,
+      email: platformEmail,
+      password: platformPassword,
       icon: UserCog,
       tint: "bg-slate-100 text-slate-700",
     });
@@ -191,5 +199,3 @@ function buildAccounts(): DemoAccount[] {
 
   return accounts;
 }
-
-export const DEMO_ACCOUNTS: DemoAccount[] = buildAccounts();
