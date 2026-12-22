@@ -73,15 +73,27 @@ describe("resolveValues", () => {
     expect(values.get("DEMO_MODE")).toBe("true");
   });
 
-  it("refuses demo sign-in values without demo mode", () => {
+  it("allows the demo sign-in buttons without demo mode", () => {
+    const input = { ...complete(), deployEnv: "production" };
+    input.vars.DEMO_MODE = "false";
+    input.vars.NEXT_PUBLIC_DEMO_LOGINS = "true";
+    input.vars.NEXT_PUBLIC_DEMO_PASSWORD = "demo";
+    expect(resolveValues(input).errors).toEqual([]);
+  });
+
+  it("refuses to publish the platform admin login without demo mode", () => {
     const input = { ...complete(), deployEnv: "production" };
     input.vars.NEXT_PUBLIC_DEMO_LOGINS = "true";
     input.vars.NEXT_PUBLIC_DEMO_PASSWORD = "demo";
+    input.vars.NEXT_PUBLIC_DEMO_PLATFORM_EMAIL = "admin@example.com";
+    input.vars.NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD = "platform";
     expect(resolveValues(input).errors.join()).toContain(
-      'NEXT_PUBLIC_DEMO_LOGINS, NEXT_PUBLIC_DEMO_PASSWORD are set, which publishes the seeded passwords, but DEMO_MODE isn\'t "true"',
+      "NEXT_PUBLIC_DEMO_PLATFORM_EMAIL, NEXT_PUBLIC_DEMO_PLATFORM_PASSWORD are set, which publishes the platform admin's login, but DEMO_MODE isn't \"true\"",
     );
     input.vars.DEMO_MODE = "false";
     expect(resolveValues(input).errors).toHaveLength(1);
+    input.vars.DEMO_MODE = "true";
+    expect(resolveValues(input).errors).toEqual([]);
   });
 
   it("ignores empty demo values", () => {
