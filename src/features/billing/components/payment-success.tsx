@@ -24,7 +24,7 @@ import {
 /** How long the buyer gets to read the card before PayPal takes over. */
 const HANDOFF_SECONDS = 4;
 
-function PaymentSuccessContent() {
+function PaymentSuccessContent({ demoMode }: { demoMode: boolean }) {
   const dates = useDateFormat();
   const router = useRouter();
   const params = useParams();
@@ -46,8 +46,9 @@ function PaymentSuccessContent() {
   const [handOffIn, setHandOffIn] = useState(HANDOFF_SECONDS);
   const subscriptionId = searchParams.get("subscription_id");
   const token = searchParams.get("token");
-  // A demo plan change (DEMO_MODE): no PayPal, the plan already changed.
-  const isDemo = searchParams.get("demo") === "1";
+  // A demo plan change: no PayPal, the plan already changed. Outside demo mode
+  // (DEMO_MODE) `?demo=1` means nothing.
+  const isDemo = demoMode && searchParams.get("demo") === "1";
   const paymentId = subscriptionId ?? token;
   const missingPaymentId = !paymentId;
   // One-time upgrade payments arrive as PayPal order ids (token); recurring
@@ -305,10 +306,10 @@ function PaymentSuccessContent() {
   );
 }
 
-export function PaymentSuccess() {
+export function PaymentSuccess({ demoMode }: { demoMode: boolean }) {
   return (
     <Suspense fallback={<PageLoader />}>
-      <PaymentSuccessContent />
+      <PaymentSuccessContent demoMode={demoMode} />
     </Suspense>
   );
 }
