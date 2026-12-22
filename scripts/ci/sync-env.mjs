@@ -161,15 +161,15 @@ export function resolveValues({ secrets, vars, deployEnv, appOnly }) {
     );
   }
 
-  // Demo sign-in buttons put the seeded passwords, the platform admin's
-  // included, in the browser bundle. A site that shows them must run in demo
-  // mode, which refuses console changes and password changes on those accounts.
-  const demoLogins = [...values.keys()].filter((name) =>
-    name.startsWith("NEXT_PUBLIC_DEMO_"),
+  // The demo sign-in buttons work with demo mode on or off. The platform
+  // admin's login is the exception: published without demo mode, which refuses
+  // console changes, it lets any visitor block, refund or delete a workspace.
+  const platformLogin = [...values.keys()].filter((name) =>
+    name.startsWith("NEXT_PUBLIC_DEMO_PLATFORM_"),
   );
-  if (demoLogins.length > 0 && values.get("DEMO_MODE") !== "true") {
+  if (platformLogin.length > 0 && values.get("DEMO_MODE") !== "true") {
     errors.push(
-      `${demoLogins.join(", ")} ${demoLogins.length === 1 ? "is" : "are"} set, which publishes the seeded passwords, but DEMO_MODE isn't "true". Set DEMO_MODE=true, or delete the demo sign-in values.`,
+      `${platformLogin.join(", ")} ${platformLogin.length === 1 ? "is" : "are"} set, which publishes the platform admin's login, but DEMO_MODE isn't "true". Set DEMO_MODE=true, or delete the platform sign-in values in GitHub and on Heroku.`,
     );
   }
 
