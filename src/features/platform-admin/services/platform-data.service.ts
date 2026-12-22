@@ -1,5 +1,6 @@
 import "server-only";
 
+import { platformDateFormat } from "@/lib/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { trustedTenantLogoUrl } from "@/features/portal/avatar-url";
@@ -27,7 +28,7 @@ const PLAN_COLORS = ["#cbd5e1", "#0f766e", "#334155", "#0ea5e9", "#f59e0b"];
 
 const ROLE_DISPLAY_NAMES: Record<string, string> = {
   platform_admin: "Platform Admin",
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
   billing_admin: "Billing Admin",
@@ -424,10 +425,7 @@ function lastTwelveMonths(now: Date): string[] {
 }
 
 function monthLabel(key: string): string {
-  return new Date(`${key}-01T00:00:00Z`).toLocaleString("en-US", {
-    month: "short",
-    timeZone: "UTC",
-  });
+  return platformDateFormat.custom(`${key}-01T00:00:00Z`, { month: "short" });
 }
 
 export async function getPlatformOverview(): Promise<PlatformOverview> {

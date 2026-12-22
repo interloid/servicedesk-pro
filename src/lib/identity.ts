@@ -8,6 +8,7 @@ import { getTenantContext } from "@/features/tenancy/services/tenant-resolver";
 import { ShellIdentity } from "@/types/shell-identity";
 import { getTenantClaims } from "@/features/auth/claims";
 import { STAFF_ROLES } from "@/features/team/types/team";
+import { toDateSettings } from "@/lib/datetime";
 
 // Cached per request: the layout and the pages under it can all ask.
 export const getShellIdentity = cache(async function getShellIdentity(
@@ -61,7 +62,7 @@ export const getShellIdentity = cache(async function getShellIdentity(
       .maybeSingle<{ role: string }>(),
     supabase
       .from("tenants")
-      .select("id, name, plan_id")
+      .select("id, name, plan_id, locale, time_zone")
       .eq("id", tenantId)
       .single(),
     supabase
@@ -204,6 +205,7 @@ export const getShellIdentity = cache(async function getShellIdentity(
       auditLogs:
         (plan?.features_json as Record<string, unknown> | null)?.audit_logs ===
         true,
+      dateSettings: toDateSettings(tenantData.locale, tenantData.time_zone),
     },
 
     user: {

@@ -2,6 +2,7 @@
   "name": "servicedesk-pro",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "engines": {
     "node": "24.x",
     "npm": "11.x"
@@ -15,8 +16,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "audit": "node scripts/audit.mjs",
+    "demo:enable": "node --env-file=.env scripts/demo-cron.mjs enable",
+    "demo:disable": "node --env-file=.env scripts/demo-cron.mjs disable",
+    "demo:reset": "node --env-file=.env scripts/demo-cron.mjs reset",
+    "demo:status": "node --env-file=.env scripts/demo-cron.mjs status",
     "test": "vitest run",
     "test:authz": "bash supabase/tests/authz/run.sh",
+    "eval:ai": "RUN_AI_EVALS=1 vitest run src/features/chatbot/evals/agent-assist.eval.test.ts",
     "test:e2e": "playwright test",
     "test:visual": "CI=true NODE_OPTIONS=--network-family-autoselection-attempt-timeout=2000 playwright test visual",
     "test:e2e:ui": "playwright test --ui",

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createDateFormatter, toDateSettings } from "@/lib/datetime";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/session-user";
 import {
@@ -181,28 +182,9 @@ export interface BillingDashboardData {
   }>;
 }
 
-const DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-};
-
-// period_start / period_end are calendar dates. Formatting them in the server's
-// time zone would show the previous day on a server west of UTC.
-function formatCalendarDate(value: string): string {
-  return new Date(`${value.slice(0, 10)}T00:00:00Z`).toLocaleDateString(
-    "en-US",
-    { ...DATE_FORMAT, timeZone: "UTC" },
-  );
-}
-
 /** "$290.00/yr" or "$29.00/mo". */
 function formatRate(charge: number, interval: BillingInterval): string {
   return `$${charge.toFixed(2)}/${interval === "year" ? "yr" : "mo"}`;
-}
-
-function formatTimestamp(value: string): string {
-  return new Date(value).toLocaleDateString("en-US", DATE_FORMAT);
 }
 
 // Amounts in the invoice's own currency. A code Intl rejects falls back to
@@ -252,7 +234,7 @@ export async function fetchTenantBillingData(
   ] = await Promise.all([
     db
       .from("tenants")
-      .select("id, name, slug, plan_id")
+      .select("id, name, slug, plan_id, locale, time_zone")
       .eq("id", callerTenantId)
       .single(),
     db
@@ -292,6 +274,11 @@ export async function fetchTenantBillingData(
   ]);
 
   if (tenantError || !tenant) return null;
+
+  // Dates in the workspace's locale and zone, as on every other page.
+  const dates = createDateFormatter(
+    toDateSettings(tenant.locale, tenant.time_zone),
+  );
 
   // Both a scheduled change and an unfinished checkout live on the
   // subscription itself: next_plan_* is committed for the end of the paid
@@ -525,7 +512,7 @@ export async function fetchTenantBillingData(
 
     return {
       id: inv.invoice_number || `INV-${inv.id.slice(0, 8).toUpperCase()}`,
-      date: formatCalendarDate(inv.period_start),
+      date: dates.calendarDate(inv.period_start),
       description,
       seats: inv.seats ?? (totalSeats > 0 ? totalSeats : 0),
       amount: formatMoney(amountNum, currency),
@@ -535,9 +522,9 @@ export async function fetchTenantBillingData(
       refunded:
         refundedNum > 0 ? formatMoney(refundedNum, currency) : undefined,
       planName,
-      periodStart: formatCalendarDate(inv.period_start),
-      periodEnd: formatCalendarDate(inv.period_end),
-      paidAt: inv.paid_at ? formatTimestamp(inv.paid_at) : undefined,
+      periodStart: dates.calendarDate(inv.period_start),
+      periodEnd: dates.calendarDate(inv.period_end),
+      paidAt: inv.paid_at ? dates.date(inv.paid_at) : undefined,
       paymentMethod: inv.payment_method || "PayPal",
       transactionId: inv.paypal_txn_id || undefined,
       billingEmail: inv.billing_email || undefined,
@@ -714,13 +701,7 @@ export async function fetchTenantBillingData(
       total: totalSeats,
       unused: unusedSeats,
     },
-    renewalDate: renewalRaw
-      ? new Date(renewalRaw).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })
-      : "N/A",
+    renewalDate: renewalRaw ? dates.date(renewalRaw) : "N/A",
     renewalDateRaw: renewalRaw,
     periodStartRaw: sub?.current_period_start ?? undefined,
     hasLiveAgreement: hasAgreement && !agreementIsDead,
@@ -735,15 +716,11 @@ export async function fetchTenantBillingData(
     lastPayment: latestInvoice
       ? {
           amount: `$${Number(latestInvoice.amount ?? 0).toFixed(2)}`,
-          date: new Date(
-            latestInvoice.paid_at ??
-              latestInvoice.created_at ??
-              latestInvoice.period_start,
-          ).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          }),
+          // A payment time when there is one; period_start is a calendar day.
+          date:
+            (latestInvoice.paid_at ?? latestInvoice.created_at)
+              ? dates.date(latestInvoice.paid_at ?? latestInvoice.created_at)
+              : dates.calendarDate(latestInvoice.period_start),
         }
       : undefined,
     paymentMethod: paymentMethodData,

@@ -7,5 +7,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: siteConfig.url },
     { url: new URL(APP_ROUTES.SETUP, siteConfig.url).toString() },
+    { url: new URL(APP_ROUTES.CASE_STUDY, siteConfig.url).toString() },
+    { url: new URL(APP_ROUTES.PRIVACY, siteConfig.url).toString() },
+    { url: new URL(APP_ROUTES.TERMS, siteConfig.url).toString() },
   ];
 }

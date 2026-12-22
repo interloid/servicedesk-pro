@@ -43,6 +43,9 @@ import { rememberThreadHint } from "@/features/portal/thread-hint";
 import { capitalizeFirst } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMounted } from "@/hooks/use-mounted";
+import { useDateFormat } from "@/components/shared/date-format-provider";
+import type { DateFormatter } from "@/lib/datetime";
+import { openedLabel, relativeLabel } from "@/features/portal/dates";
 import { PORTAL_CHAT_OPEN_EVENT } from "@/features/chatbot/chatbot";
 
 const STATE_FILTERS: Array<{ value: string; label: string }> = [
@@ -310,7 +313,7 @@ export function PortalRequestsList({
             <li>
               <QuickAction
                 icon={BookOpen}
-                title="Help centre"
+                title="Help center"
                 body="Answers to common questions"
                 href={portalPath(tenantSlug, PORTAL_ROUTES.HELP)}
               />
@@ -637,13 +640,13 @@ function RequestRow({
   tenantSlug: string;
   request: PortalRequestSummary;
 }) {
-  // "today, 14:05" and "5 min ago" are in the viewer's time zone and clock,
-  // which the server can't know (a UTC server is 5.5 hours off for India,
-  // and "today" can be the wrong day): shown once mounted.
+  // In the workspace's zone, so the server can write "today, 3:04 PM" too;
+  // "5 min ago" still depends on when the page is read, so it waits for mount.
   const mounted = useMounted();
+  const fmt = useDateFormat();
   const timestamp = useMemo(
-    () => (mounted ? describeTimestamps(request) : "\u00a0"),
-    [mounted, request],
+    () => (mounted ? describeTimestamps(request, fmt) : "\u00a0"),
+    [mounted, request, fmt],
   );
 
   return (
@@ -790,7 +793,7 @@ function EmptyState({
               className="h-11 px-5 font-semibold hover:bg-brand-accent/10 hover:text-brand-accent focus:bg-brand-accent/10 focus:text-brand-accent"
             >
               <Link href={portalPath(tenantSlug, PORTAL_ROUTES.HELP)}>
-                Browse help centre
+                Browse help center
               </Link>
             </Button>
           </>
@@ -800,51 +803,15 @@ function EmptyState({
   );
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-const TIME_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function describeTimestamps(request: PortalRequest): string {
-  const opened = new Date(request.createdAt);
-  const openedLabel = isToday(opened)
-    ? `today, ${TIME_FORMAT.format(opened)}`
-    : DATE_FORMAT.format(opened);
+function describeTimestamps(
+  request: PortalRequest,
+  fmt: DateFormatter,
+): string {
+  const opened = openedLabel(request.createdAt, fmt);
 
   if (request.state === "resolved" && request.resolvedAt) {
-    return `Opened ${openedLabel} · Resolved ${relative(new Date(request.resolvedAt))}`;
+    return `Opened ${opened} · Resolved ${relativeLabel(request.resolvedAt, fmt)}`;
   }
 
-  return `Opened ${openedLabel} · Updated ${relative(new Date(request.updatedAt))}`;
-}
-
-function isToday(value: Date): boolean {
-  const now = new Date();
-
-  return (
-    value.getFullYear() === now.getFullYear() &&
-    value.getMonth() === now.getMonth() &&
-    value.getDate() === now.getDate()
-  );
-}
-
-function relative(value: Date): string {
-  const minutes = Math.round((Date.now() - value.getTime()) / 60_000);
-
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
-
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days} ${days === 1 ? "day" : "days"} ago`;
-
-  return DATE_FORMAT.format(value);
+  return `Opened ${opened} · Updated ${relativeLabel(request.updatedAt, fmt)}`;
 }

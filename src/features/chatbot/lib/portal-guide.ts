@@ -33,7 +33,7 @@ const GUIDE: Record<GuideTopic, string> = {
 - See all their requests on the Requests page: search them, filter by status (${Object.values(PORTAL_STATE_LABEL).join(", ")}) and sort them.
 - Open a request to read the conversation with the support team, reply, and add files.
 - Reopen a resolved request if the problem comes back, and rate how a resolved request was handled.
-- Browse the Help centre topics.
+- Browse the Help center topics and help articles.
 - Manage their profile (name, company, photo) and password from the menu in the top-right corner.
 - Use this assistant to check requests or draft a new one.
 Email updates arrive when a request is raised, when the team replies, and when it is resolved.`,
@@ -57,7 +57,7 @@ Signing out: from the same menu.`,
 The current support hours and response target are given below when available; they also appear at the bottom of every portal page.
 For anything this assistant can't do -- changing a request's priority, billing, refunds, account changes -- raise a request and the team will help.`,
 
-  assistant: `The assistant can: list the customer's requests, look up one by number, explain how the portal works, and draft a new request for the customer to confirm.
+  assistant: `The assistant can: list the customer's requests, look up one by number, explain how the portal works, search the published help articles, and draft a new request for the customer to confirm.
 It can't: create a request without the customer pressing Confirm, change or close requests, change priority, or see anything outside this customer's own requests.
 Requests the customer confirms are created exactly as from the New request form. The conversation is kept in this browser tab only.
 Answers come from an AI model and can be wrong; the request pages are the source of truth.`,

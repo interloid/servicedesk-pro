@@ -89,7 +89,7 @@ export function WorkspaceBlockDialog({
           )}
           {tenant.blockSource === "payment" && (
             <ModalNotice icon={Info} tone="neutral">
-              Its paid subscription stays cancelled. It comes back on the Free
+              Its paid subscription stays canceled. It comes back on the Free
               plan until it subscribes again.
             </ModalNotice>
           )}
@@ -99,7 +99,7 @@ export function WorkspaceBlockDialog({
           {tenant.mrr > 0 && (
             <ModalNotice icon={AlertTriangle} tone="amber">
               Blocking doesn&apos;t stop billing: PayPal keeps charging this
-              workspace until its subscription is cancelled.
+              workspace until its subscription is canceled.
             </ModalNotice>
           )}
           <div className="flex flex-col gap-1.5">

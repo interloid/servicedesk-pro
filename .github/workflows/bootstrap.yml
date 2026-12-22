@@ -1,5 +1,5 @@
-# One-click setup for a new development Supabase project, run by hand from the
-# Actions tab: Actions -> Bootstrap development database -> Run workflow.
+# One-click setup for the Supabase project, run by hand from the Actions tab:
+# Actions -> Bootstrap database -> Run workflow.
 #
 # It does everything the Supabase and PayPal dashboards used to be opened for:
 #   database   pending migrations, time zone, plans / time zones / buckets seeds,
@@ -11,11 +11,11 @@
 #
 # Safe to run again: every step checks before it writes, nothing that exists is
 # recreated or overwritten (prices, plans, Vault secrets, a hook pointing
-# elsewhere), and the second run changes nothing. It refuses the production
-# project, and two runs never overlap. Any failed step fails the run.
+# elsewhere), and the second run changes nothing. It refuses live PayPal, and
+# two runs never overlap. Any failed step fails the run.
 #
 # Setup and the values it reads: docs/deployment.md, section 2.
-name: Bootstrap development database
+name: Bootstrap database
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bootstrap-development
+  group: bootstrap
   cancel-in-progress: false
 
 defaults:
@@ -35,16 +35,15 @@ jobs:
   bootstrap:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment: development
+    environment: production
     env:
       # Session pooler connection string from the dev project's Connect panel.
       DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_PROJECT_REF }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      SUPABASE_SITE_URL: ${{ vars.SUPABASE_SITE_URL || vars.NEXT_PUBLIC_SITE_URL }}
+      SUPABASE_SITE_URL: ${{ vars.SUPABASE_SITE_URL || vars.NEXT_PUBLIC_SITE_URL || secrets.NEXT_PUBLIC_SITE_URL }}
       SUPABASE_REDIRECT_URLS: ${{ vars.SUPABASE_REDIRECT_URLS }}
       DB_TIMEZONE: ${{ vars.DB_TIMEZONE || 'UTC' }}
       PAYPAL_BASE_URL: ${{ vars.PAYPAL_BASE_URL || secrets.PAYPAL_BASE_URL }}
@@ -56,7 +55,7 @@ jobs:
       SMTP_SENDER_NAME: ${{ vars.SMTP_SENDER_NAME }}
       SMTP_ADMIN_EMAIL: ${{ vars.SMTP_ADMIN_EMAIL }}
       FROM_EMAIL: ${{ vars.FROM_EMAIL || secrets.FROM_EMAIL }}
-      NEXT_PUBLIC_SITE_NAME: ${{ vars.NEXT_PUBLIC_SITE_NAME }}
+      NEXT_PUBLIC_SITE_NAME: ${{ vars.NEXT_PUBLIC_SITE_NAME || secrets.NEXT_PUBLIC_SITE_NAME }}
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ vars.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID || secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
     steps:
       # 1
@@ -96,13 +95,13 @@ jobs:
           if [ -n "$missing" ]; then
             # DATABASE_URL is the SUPABASE_DB_URL secret.
             missing=${missing/DATABASE_URL/SUPABASE_DB_URL}
-            echo "::error::Missing in the 'development' environment:$missing. See docs/deployment.md, section 2."
+            echo "::error::Missing in the 'production' environment:$missing. See docs/deployment.md, section 2."
             exit 1
           fi
           echo "All required settings are present."
 
       # 3
-      - name: Verify the development project reference
+      - name: Verify the project reference
         run: |
           set -euo pipefail
           if [[ ! "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]; then
@@ -118,30 +117,17 @@ jobs:
             echo "::error::NEXT_PUBLIC_SUPABASE_URL points at $host, not project $SUPABASE_PROJECT_REF."
             exit 1
           fi
-          echo "Targeting development project $SUPABASE_PROJECT_REF."
+          echo "Targeting project $SUPABASE_PROJECT_REF."
 
       # 4
-      - name: Refuse the production project
+      - name: Refuse live PayPal
         run: |
           set -euo pipefail
-          # Optional until a production project exists; set it then, and this
-          # guard refuses that project from here on.
-          if [ -z "$PRODUCTION_PROJECT_REF" ]; then
-            echo "::warning::PRODUCTION_PROJECT_REF is not set, so the production guard is off. Set it in the development environment once a production project exists."
-          else
-            if [ "$SUPABASE_PROJECT_REF" = "$PRODUCTION_PROJECT_REF" ]; then
-              echo "::error::The development environment points at the production project."
-              exit 1
-            fi
-            case "$DATABASE_URL" in
-              *"$PRODUCTION_PROJECT_REF"*) echo "::error::SUPABASE_DB_URL names the production project."; exit 1 ;;
-            esac
-          fi
           case "${PAYPAL_BASE_URL%/}" in
             ""|"https://api-m.sandbox.paypal.com") ;;
-            *) echo "::error::PAYPAL_BASE_URL is not the PayPal sandbox. Development never uses live PayPal."; exit 1 ;;
+            *) echo "::error::PAYPAL_BASE_URL is not the PayPal sandbox. This workflow only sets up sandbox plans; set up live PayPal by hand (docs/deployment.md)."; exit 1 ;;
           esac
-          echo "Not production."
+          echo "PayPal sandbox."
 
       # 5
       - name: Install tools
@@ -297,7 +283,7 @@ jobs:
           WEBHOOK_STATUS: ${{ steps.webhook.outputs.webhook_status }}
         run: |
           {
-            echo "## Development bootstrap: ${JOB_STATUS}"
+            echo "## Bootstrap: ${JOB_STATUS}"
             echo
             echo "Project: \`$SUPABASE_PROJECT_REF\` · time zone \`$DB_TIMEZONE\`"
             echo
@@ -315,7 +301,7 @@ jobs:
               echo "Every step passed, and the final verification re-read the database and the auth settings."
               if [ "$WEBHOOK_STATUS" = "created" ]; then
                 echo
-                echo "**Next:** set \`PAYPAL_WEBHOOK_ID\` = \`$WEBHOOK_ID\` in the GitHub \`development\` environment, then run **Deploy** on \`main\`."
+                echo "**Next:** set \`PAYPAL_WEBHOOK_ID\` = \`$WEBHOOK_ID\` in the GitHub \`production\` environment, then run **Deploy** on \`main\`."
               fi
             else
               echo "**The bootstrap did not finish.** The first failed step above says why. Fix it and run the workflow again: finished steps are skipped or left unchanged."

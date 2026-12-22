@@ -7,7 +7,7 @@ import {
   confirmEmailAction,
   exchangeConfirmationCodeAction,
 } from "@/features/auth/actions/actions";
-import { tenantPath } from "@/lib/tenancy";
+import { TENANT_ROUTES, tenantPath } from "@/lib/tenancy";
 import { APP_ROUTES } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 
@@ -47,7 +47,7 @@ export function AuthConfirmHandler() {
         type === "recovery"
           ? APP_ROUTES.RESET_PASSWORD
           : tenantSlug
-            ? tenantPath(tenantSlug, "/tickets")
+            ? tenantPath(tenantSlug, TENANT_ROUTES.HOME)
             : APP_ROUTES.LOGIN;
 
       window.location.assign(target);

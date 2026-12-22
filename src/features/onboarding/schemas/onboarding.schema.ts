@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isWorkspaceLocale } from "@/lib/datetime";
 
 /** More can be invited from the Team page once the workspace exists. */
 export const MAX_SIGNUP_INVITES = 20;
@@ -29,6 +30,8 @@ export const registerSchema = z.object({
     ),
 
   timezone_id: z.string().uuid("Invalid timezone ID"),
+  // How the workspace writes dates, from the creator's browser languages.
+  locale: z.string().refine(isWorkspaceLocale).optional(),
   working_days: z.array(z.string()).min(1, "Select at least one working day"),
   day_start: z
     .string()

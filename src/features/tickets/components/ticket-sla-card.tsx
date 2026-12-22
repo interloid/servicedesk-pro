@@ -1,5 +1,7 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
+import type { DateFormatter } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Clock, PauseCircle, Timer } from "lucide-react";
 import { DASHBOARD_CARD } from "@/components/shared/dashboard-ui";
@@ -70,11 +72,12 @@ const BADGE: Record<
   },
 };
 
-function formatClock(iso: string): string {
-  return new Date(iso).toLocaleString([], {
+/** "Dec 15, 3:04 PM", in the workspace's locale and zone. */
+function formatClock(iso: string, dates: DateFormatter): string {
+  return dates.custom(iso, {
     month: "short",
     day: "numeric",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
 }
@@ -179,11 +182,13 @@ export function SlaHeadlineBadge({
 }) {
   const now = useSlaNow(events, policy?.calendar);
   const mounted = useMounted();
+  const dates = useDateFormat();
   const ev = headlineSlaEvent(events);
   if (!ev) return null;
   const clock = computeSlaClock(
     ev,
     now,
+    dates,
     policy?.warn_before_mins,
     policy?.calendar,
     policy?.day_mins,
@@ -193,9 +198,9 @@ export function SlaHeadlineBadge({
       state={clock.state === "waiting" ? "paused" : clock.state}
       text={`${LABELS[ev.type]} · ${
         clock.state === "waiting"
-          ? // The opening is in the viewer's time zone: browser only.
+          ? // Depends on the time now, so only once mounted.
             mounted && clock.startsAt !== null
-            ? `Paused - resumes ${formatOpening(clock.startsAt, now)}`
+            ? `Paused - resumes ${formatOpening(clock.startsAt, now, dates)}`
             : WAITING_TEXT
           : clock.text
       }`}
@@ -218,11 +223,13 @@ export function SlaBreachBanner({
 }) {
   const now = useSlaNow(events, policy?.calendar);
   const mounted = useMounted();
+  const dates = useDateFormat();
   const breached = events.filter(
     (ev) =>
       computeSlaClock(
         ev,
         now,
+        dates,
         policy?.warn_before_mins,
         policy?.calendar,
         policy?.day_mins,
@@ -250,7 +257,7 @@ export function SlaBreachBanner({
           suppressHydrationWarning
         >
           {mounted
-            ? `Was due ${formatClock(first.breached_at ?? first.due_at)}. `
+            ? `Was due ${formatClock(first.breached_at ?? first.due_at, dates)}. `
             : ""}
           Reply or update the ticket as soon as possible.
         </p>
@@ -280,6 +287,7 @@ export function TicketSlaCard({
 }: TicketSlaCardProps) {
   const now = useSlaNow(events, policy?.calendar);
   const mounted = useMounted();
+  const dates = useDateFormat();
 
   const paused = events.some((e) => e.status === "pending" && e.paused_at);
 
@@ -335,6 +343,7 @@ export function TicketSlaCard({
             const clock = computeSlaClock(
               ev,
               now,
+              dates,
               policy?.warn_before_mins,
               policy?.calendar,
               policy?.day_mins,
@@ -343,14 +352,14 @@ export function TicketSlaCard({
             const target = formatTarget(ev, policy, priority);
             const footnote =
               clock.state === "met" && ev.completed_at
-                ? `Met ${formatClock(ev.completed_at)} · Due ${formatClock(ev.due_at)}`
+                ? `Met ${formatClock(ev.completed_at, dates)} · Due ${formatClock(ev.due_at, dates)}`
                 : clock.state === "breached"
-                  ? `Was due ${formatClock(ev.breached_at ?? ev.due_at)}`
+                  ? `Was due ${formatClock(ev.breached_at ?? ev.due_at, dates)}`
                   : clock.state === "paused"
-                    ? `Paused ${formatClock(ev.paused_at!)}`
+                    ? `Paused ${formatClock(ev.paused_at!, dates)}`
                     : clock.state === "waiting"
-                      ? `${formatSlaDuration(clock.remainingMs, policy?.calendar ? policy.day_mins : 1440)} left · Due ${formatClock(ev.due_at)}`
-                      : `Due ${formatClock(ev.due_at)}`;
+                      ? `${formatSlaDuration(clock.remainingMs, policy?.calendar ? policy.day_mins : 1440)} left · Due ${formatClock(ev.due_at, dates)}`
+                      : `Due ${formatClock(ev.due_at, dates)}`;
 
             return (
               <div
@@ -383,7 +392,7 @@ export function TicketSlaCard({
                       suppressHydrationWarning
                     >
                       <Clock className="size-3 shrink-0" aria-hidden />
-                      Resumes {formatOpeningLong(clock.startsAt, now)}
+                      Resumes {formatOpeningLong(clock.startsAt, now, dates)}
                     </p>
                   )}
                 <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">

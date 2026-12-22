@@ -9,7 +9,7 @@ import type { MembershipRole } from "@/types/team-members";
 
 export const BASE_ROLE_LABELS: Record<MembershipRole, string> = {
   platform_admin: "Platform Admin",
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
   billing_admin: "Billing Admin",

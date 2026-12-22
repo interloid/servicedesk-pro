@@ -57,6 +57,13 @@ create table if not exists public.tickets
 
     opened_at timestamptz,
 
+    -- Channel it was raised through (migration 20261216130000).
+    source text
+        not null
+        default 'app'
+        constraint tickets_source_check
+            check (source in ('app', 'email', 'system')),
+
     created_at timestamptz
         not null
         default now(),
@@ -109,6 +116,10 @@ on public.tickets(requester_customer_id);
 
 create index if not exists idx_ticket_created
 on public.tickets(created_at desc);
+
+-- The queue's "Updated" sort, within one workspace.
+create index if not exists idx_ticket_tenant_updated
+on public.tickets(tenant_id, updated_at desc);
 
 -- sla_tick()'s auto-close: tickets left resolved.
 create index if not exists idx_ticket_resolved_at

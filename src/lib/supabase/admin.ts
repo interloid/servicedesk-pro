@@ -42,7 +42,7 @@ export function createSupabaseAdminClient(): SupabaseClient<Database> {
 
 /**
  * The admin client for a write a signed-in person is making, when it has to
- * bypass RLS (a Manager changing a role, a Tenant Admin inviting a customer).
+ * bypass RLS (a Manager changing a role, a Workspace Admin inviting a customer).
  *
  * Without a session the database can't tell who did it and the audit log says
  * "System". This names them in x-audit-actor -- trusted on service-role

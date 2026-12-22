@@ -105,7 +105,7 @@ export async function prepareTicketUploadsAction(input: {
       // be sent; sendTicketMessageAction checks again.
       const tenantId = await getTenantIdBySlug(tenantSlug);
       if (!tenantId) {
-        return { success: false as const, error: "Tenant not found." };
+        return { success: false as const, error: "Workspace not found." };
       }
       const supabase = await createSupabaseServerClient();
       const { data: ticket } = await supabase
@@ -193,7 +193,7 @@ export async function createTicketAction(
     // message below is written with the admin client: confirm the requester
     // is one of this tenant's customers first.
     const tenantId = await getTenantIdBySlug(tenantSlug);
-    if (!tenantId) return { error: "Tenant not found." };
+    if (!tenantId) return { error: "Workspace not found." };
     const supabase = await createSupabaseServerClient();
     const { data: requester } = await supabase
       .from("customers")
@@ -298,7 +298,7 @@ export async function sendTicketMessageAction(
 
     const tenantIdResolved = await getTenantIdBySlug(tenantSlug);
     if (!tenantIdResolved) {
-      return { success: false, error: "Tenant not found." };
+      return { success: false, error: "Workspace not found." };
     }
 
     const { data: ticket } = await supabase
@@ -476,7 +476,7 @@ export async function updateTicketDetailsAction(input: {
 
     const tenantIdResolved = await getTenantIdBySlug(formData.tenantSlug);
     if (!tenantIdResolved) {
-      return { success: false, error: "Tenant not found." };
+      return { success: false, error: "Workspace not found." };
     }
 
     if (formData.assigneeId && !formData.unassign) {
@@ -659,7 +659,7 @@ export async function bulkSetPriorityAction(input: {
     }
     const payload = parsed.data;
     const tenantId = await getTenantIdBySlug(payload.tenantSlug);
-    if (!tenantId) return { success: false, error: "Tenant not found." };
+    if (!tenantId) return { success: false, error: "Workspace not found." };
 
     // One at a time through change_ticket_priority, so each ticket gets the
     // same rules and its own audit entry as a change from the ticket page.

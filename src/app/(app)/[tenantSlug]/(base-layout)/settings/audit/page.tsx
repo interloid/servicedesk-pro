@@ -100,7 +100,6 @@ export default async function AuditPage({
       key={auditFiltersToQuery(filters)}
       data={data}
       filters={filters}
-      timeZone={timeZone}
       now={now}
       today={today}
       earliest={addDays(today, -(AUDIT_RETENTION_DAYS - 1))}

@@ -241,7 +241,7 @@ export type EscalationRole = "manager" | "tenant_admin";
 
 export const ESCALATION_ROLES: { value: EscalationRole; label: string }[] = [
   { value: "manager", label: "Manager" },
-  { value: "tenant_admin", label: "Tenant admin" },
+  { value: "tenant_admin", label: "Workspace Admin" },
 ];
 
 export interface SlaPolicyEditorTarget {

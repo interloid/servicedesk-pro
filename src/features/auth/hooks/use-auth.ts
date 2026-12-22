@@ -130,7 +130,7 @@ export function useGoogleLogin({
     let result: ActionResult<{ url: string }>;
 
     try {
-      const destinationPath = redirectTo ?? next ?? "/tickets";
+      const destinationPath = redirectTo ?? next ?? "/";
       const slug = tenantSlug ?? currentTenantSlug();
 
       result = await googleLoginAction(destinationPath, slug);

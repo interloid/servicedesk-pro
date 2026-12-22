@@ -5,10 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   defaultTenantLanding,
+  isMarketingPath,
   isSafeInternalPath,
+  isValidTenantSlug,
   isTenantRouteAllowed,
   sessionTenantDestination,
   SHIPPED_TENANT_ROUTES,
+  stripTenantPrefix,
   TENANT_ROUTES,
 } from "./tenancy";
 
@@ -85,8 +88,10 @@ describe("customer sessions", () => {
     ).toBe("/juniper/portal/requests/new");
   });
 
-  it("don't change where staff land", () => {
-    expect(defaultTenantLanding("agent")).toBe("/tickets");
+  it("leave staff on the home screen and Billing Admins on billing", () => {
+    expect(defaultTenantLanding("agent")).toBe("/home");
+    expect(defaultTenantLanding("manager")).toBe("/home");
+    expect(defaultTenantLanding("tenant_admin")).toBe("/home");
     expect(defaultTenantLanding("billing_admin")).toBe("/account/billing");
   });
 });
@@ -127,5 +132,29 @@ describe("SHIPPED_TENANT_ROUTES", () => {
     for (const route of SHIPPED_TENANT_ROUTES) {
       expect(declared.has(route)).toBe(true);
     }
+  });
+});
+
+describe("marketing pages", () => {
+  it("treats /case-study as a public page, not a workspace", () => {
+    expect(isMarketingPath("/case-study")).toBe(true);
+    expect(isValidTenantSlug("case-study")).toBe(false);
+    expect(stripTenantPrefix("/case-study")).toBeNull();
+  });
+
+  it("treats /privacy and /terms as public pages, not workspaces", () => {
+    for (const path of ["/privacy", "/terms"]) {
+      expect(isMarketingPath(path)).toBe(true);
+      expect(isValidTenantSlug(path.slice(1))).toBe(false);
+      expect(stripTenantPrefix(path)).toBeNull();
+    }
+  });
+
+  it("leaves workspace routes alone", () => {
+    expect(isMarketingPath("/acme/case-study")).toBe(false);
+    expect(stripTenantPrefix("/acme/tickets")).toEqual({
+      slug: "acme",
+      rest: "/tickets",
+    });
   });
 });

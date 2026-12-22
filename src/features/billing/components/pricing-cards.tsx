@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -87,6 +88,7 @@ export function PricingCards({
   plans,
   billingData,
 }: PricingCardsProps) {
+  const dates = useDateFormat();
   const router = useRouter();
   const { supportEmail } = usePlatformBrand();
 
@@ -133,11 +135,7 @@ export function PricingCards({
 
   const announceScheduled = (planName: string, effectiveAt: string | null) => {
     const when = effectiveAt
-      ? new Date(effectiveAt).toLocaleDateString(undefined, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
+      ? dates.date(effectiveAt)
       : "the end of your billing period";
 
     toast.success(`Switch to ${planName} scheduled`, {
@@ -149,13 +147,7 @@ export function PricingCards({
     plan: FormattedPlan,
     effectiveAt: string | null,
   ) => {
-    const when = effectiveAt
-      ? new Date(effectiveAt).toLocaleDateString(undefined, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : "your next renewal";
+    const when = effectiveAt ? dates.date(effectiveAt) : "your next renewal";
 
     toast.success(`Switching to ${intervalAdjective(plan.interval)} billing`, {
       description: `From ${when}, you'll be billed ${plan.price}${plan.priceSuffix}. Nothing is charged today.`,
@@ -313,11 +305,7 @@ export function PricingCards({
     Boolean(scheduledChange) && !isPendingCancellation;
 
   const scheduledChangeDate = scheduledChange?.effectiveAt
-    ? new Date(scheduledChange.effectiveAt).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
+    ? dates.date(scheduledChange.effectiveAt)
     : null;
 
   const scheduledPlanObj = billingData?.scheduledChange?.planName

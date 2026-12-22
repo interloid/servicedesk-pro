@@ -74,7 +74,7 @@ export default async function TenantBillingPage({
             </p>
 
             <p className="-mt-2 text-sm text-slate-500">
-              Ask a tenant admin or billing admin to manage subscriptions for
+              Ask a Workspace Admin or Billing Admin to manage subscriptions for
               this workspace.
             </p>
           </div>

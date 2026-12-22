@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -80,6 +81,7 @@ export function NotificationMenu() {
   const { notifications, prefs, setRead, markAllRead, clear } =
     useNotifications();
   const [open, setOpen] = useState(false);
+  const dates = useDateFormat();
   const [confirmClear, setConfirmClear] = useState(false);
 
   // Only the event types switched on under "In-app" reach the bell.
@@ -228,7 +230,7 @@ export function NotificationMenu() {
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-2.5 pt-0.5">
                     <span className="text-xs whitespace-nowrap text-muted-foreground">
-                      {formatRelative(n.createdAt)}
+                      {formatRelative(n.createdAt, dates)}
                     </span>
                     {n.unread && (
                       <span

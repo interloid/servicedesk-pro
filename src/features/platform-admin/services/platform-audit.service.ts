@@ -18,6 +18,7 @@ import {
 } from "@/features/audit/types/audit";
 import { ilikeOrValue } from "@/lib/postgrest";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/database.types";
 
 import { fetchAll } from "./platform-data.service";
 import { PLATFORM_AUDIT_RANGES, type PlatformAuditRange } from "../types";
@@ -70,6 +71,53 @@ export function parsePlatformAuditFilters(
       ? pageSize
       : DEFAULT_AUDIT_PAGE_SIZE,
   };
+}
+
+/**
+ * One audit row for a change made in the platform console, filed under
+ * Platform admin. `tenantId` is the workspace changed, or null for a
+ * platform-wide change (a plan, a role, the platform settings), which belongs
+ * to no workspace (migration 20261216180200).
+ *
+ * actor_id must be a users row, which a platform operator may not have; the
+ * email in meta names them either way. The change itself has already happened
+ * when this runs, so a failed write is logged, not thrown.
+ */
+export async function recordPlatformAudit(
+  actor: { id: string; email: string },
+  entry: {
+    tenantId: string | null;
+    action: "create" | "update" | "delete";
+    entity: string;
+    entityId: string | null;
+    summary: string;
+    meta?: Record<string, Json>;
+  },
+): Promise<void> {
+  const db = createSupabaseAdminClient();
+  const { data: actorRow } = await db
+    .from("users")
+    .select("id")
+    .eq("id", actor.id)
+    .maybeSingle();
+
+  const { error } = await db.from("audit_logs").insert({
+    tenant_id: entry.tenantId,
+    actor_id: actorRow?.id ?? null,
+    action: entry.action,
+    entity: entry.entity,
+    entity_id: entry.entityId,
+    module: "platform",
+    meta_json: {
+      summary: entry.summary,
+      platform_admin_email: actor.email,
+      ...entry.meta,
+    },
+  });
+
+  if (error) {
+    console.error("[platform] audit entry failed:", error.message, entry);
+  }
 }
 
 /** Every workspace's audit events, newest first. Service role: admin gate first. */
@@ -138,7 +186,7 @@ export async function getPlatformAuditPage(filters: PlatformAuditFilters) {
   }
 
   const rows = (events.data ?? []) as unknown as Array<
-    AuditRow & { tenant_id: string }
+    AuditRow & { tenant_id: string | null }
   >;
   const mapped = await auditRowsToEvents(rows);
   const tenantById = new Map(tenants.map((t) => [t.id, t]));
@@ -148,11 +196,14 @@ export async function getPlatformAuditPage(filters: PlatformAuditFilters) {
   return {
     now: Date.now(),
     events: mapped.map((event): PlatformAuditEvent => {
-      const tenant = tenantById.get(tenantOf.get(event.id) ?? "");
+      const tenantId = tenantOf.get(event.id) ?? null;
+      const tenant = tenantId ? tenantById.get(tenantId) : undefined;
 
       return {
         ...event,
-        tenantName: tenant?.name ?? "Deleted workspace",
+        // No workspace: a platform-wide change (plans, roles, settings).
+        tenantName:
+          tenant?.name ?? (tenantId ? "Deleted workspace" : "Platform"),
         tenantSlug: tenant?.slug ?? "",
       };
     }),

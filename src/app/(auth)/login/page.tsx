@@ -6,7 +6,7 @@ import { loginErrorMessage } from "@/features/auth/login-errors";
 import { LoginForm } from "@/features/auth/components/login-form";
 
 export const metadata: Metadata = {
-  title: "Log in",
+  title: "Sign in",
   description: "Sign in to your workspace.",
   alternates: { canonical: "/login" },
   robots: { index: false, follow: false },

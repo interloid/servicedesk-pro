@@ -1,3 +1,4 @@
+import type { DateFormatter } from "@/lib/datetime";
 import { z } from "zod";
 
 import type { TicketStatus } from "@/features/tickets/types/tickets.types";
@@ -202,25 +203,12 @@ export function csatTone(score: number | null): string {
   return CSAT_TEXT.poor;
 }
 
-/**
- * "Sep 28, 2026". Formatted in UTC, like the team table, so the server render
- * and the browser agree on the day whatever timezone either is in.
- */
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-export function formatCustomerDate(iso: string | null): string {
-  if (!iso) {
-    return "—";
-  }
-
-  const parsed = Date.parse(iso);
-
-  return Number.isNaN(parsed) ? "—" : DATE_FORMAT.format(parsed);
+/** "Sep 28, 2026", in the workspace's locale and zone. */
+export function formatCustomerDate(
+  iso: string | null,
+  dates: DateFormatter,
+): string {
+  return dates.date(iso);
 }
 
 export function customerPath(tenantSlug: string, customerId: string): string {

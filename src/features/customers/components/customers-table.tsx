@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import * as React from "react";
 import Link from "@/components/shared/hover-prefetch-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -70,6 +71,7 @@ export default function CustomersTable({
   now,
   canInvite = false,
   portalUrl,
+  openInvite = false,
 }: {
   tenant: string;
   result: CustomerListPage;
@@ -77,15 +79,18 @@ export default function CustomersTable({
   search: string;
   sort: CustomerSort;
   now: number;
-  /** Tenant Admins get the Invite customer button and each row's access menu. */
+  /** Workspace Admins get the Invite customer button and each row's access menu. */
   canInvite?: boolean;
   /** The workspace's portal address, for the Share customer portal popup. */
   portalUrl: string;
+  /** Open the Share customer portal popup on arrival (?invite=1). */
+  openInvite?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = React.useTransition();
+  const dates = useDateFormat();
 
   const [term, setTerm] = React.useState(search);
   const [renderedSearch, setRenderedSearch] = React.useState(search);
@@ -231,7 +236,12 @@ export default function CustomersTable({
           title="Customers"
           description="Companies and the people who raise tickets from them."
           action={
-            canInvite ? <InviteCustomerModal portalUrl={portalUrl} /> : null
+            canInvite ? (
+              <InviteCustomerModal
+                portalUrl={portalUrl}
+                defaultOpen={openInvite}
+              />
+            ) : null
           }
         />
 
@@ -386,6 +396,7 @@ export default function CustomersTable({
                               <span
                                 title={formatCustomerDate(
                                   customer.lastActivityAt,
+                                  dates,
                                 )}
                               >
                                 {formatRelativeTime(
@@ -404,7 +415,7 @@ export default function CustomersTable({
                               "px-4 text-sm whitespace-nowrap text-slate-500",
                             )}
                           >
-                            {formatCustomerDate(customer.createdAt)}
+                            {formatCustomerDate(customer.createdAt, dates)}
                           </TableCell>
 
                           <TableCell

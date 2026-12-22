@@ -72,12 +72,15 @@ interface CreateTicketSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tenant: string;
+  /** Called with the new ticket's id once it exists (Home opens it). */
+  onCreated?: (ticketId: string) => void;
 }
 
 export default function CreateTicketSheet({
   open,
   onOpenChange,
   tenant,
+  onCreated,
 }: CreateTicketSheetProps) {
   const [isPending, startTransition] = useTransition();
 
@@ -167,6 +170,7 @@ export default function CreateTicketSheet({
         if (result?.success) {
           resetForm();
           onOpenChange(false);
+          if (result.ticket?.id) onCreated?.(result.ticket.id);
         } else {
           await discardTicketFiles(tenant, undefined, uploads);
           toast.error("Couldn't create the ticket", {

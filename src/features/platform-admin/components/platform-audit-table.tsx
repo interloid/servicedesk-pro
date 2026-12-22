@@ -338,9 +338,7 @@ export function PlatformAuditTable({
             TEAM_DIALOG_CONTENT,
           )}
         >
-          {selected && (
-            <AuditEventDetails event={selected} timeZone="UTC" now={now} />
-          )}
+          {selected && <AuditEventDetails event={selected} now={now} />}
         </DialogContent>
       </Dialog>
     </div>

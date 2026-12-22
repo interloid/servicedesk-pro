@@ -125,9 +125,22 @@ async function requireActor(supabase: SupabaseClient): Promise<BrandingActor> {
     );
   }
 
-  const tenantRole = claims?.claims?.tenant_role as string | undefined;
+  // The role from the live membership, not the token's claim: a token outlives
+  // a removal or demotion by up to an hour. Admin client, so "no row" means
+  // removed rather than hidden by RLS (as getActorOrNull in team.service).
+  const { data: live, error: liveError } = await createSupabaseAdminClient()
+    .from("memberships")
+    .select("role")
+    .eq("user_id", user.id)
+    .eq("tenant_id", tenantId)
+    .eq("status", "active")
+    .maybeSingle<{ role: string }>();
 
-  return { userId: user.id, tenantId, role: tenantRole ?? null };
+  if (liveError) {
+    throw fail("We couldn't check your access to this workspace.", liveError);
+  }
+
+  return { userId: user.id, tenantId, role: live?.role ?? null };
 }
 
 type TenantRow = {
@@ -433,7 +446,7 @@ async function requireAdmin(supabase: SupabaseClient): Promise<BrandingActor> {
   const actor = await requireActor(supabase);
 
   if (actor.role !== "tenant_admin") {
-    throw new BrandingError("Only a Tenant Admin can change branding.", {
+    throw new BrandingError("Only a Workspace Admin can change branding.", {
       status: 403,
       code: "action-not-allowed",
     });

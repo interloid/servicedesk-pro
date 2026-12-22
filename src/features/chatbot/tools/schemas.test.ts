@@ -5,12 +5,15 @@ import { portalRequestSchema } from "@/features/portal/schemas/portal.schema";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/portal/services/portal.service", () => ({}));
+vi.mock("@/features/knowledge-base/services/kb.service", () => ({}));
 
 const { CHAT_TOOLS } = await import("@/features/chatbot/tools");
 const { getInput } = await import("@/features/chatbot/tools/get-ticket");
 const { listInput } = await import("@/features/chatbot/tools/list-my-tickets");
 const { guideInput } =
   await import("@/features/chatbot/tools/get-portal-guide");
+const { searchArticlesInput } =
+  await import("@/features/chatbot/tools/search-help-articles");
 
 /**
  * Each tool describes its input twice: a hand-written JSON Schema for the
@@ -24,6 +27,7 @@ const ZOD_INPUTS: Record<string, z.ZodType | null> = {
   get_ticket: getInput,
   draft_ticket: portalRequestSchema,
   get_portal_guide: guideInput,
+  search_help_articles: searchArticlesInput,
   get_my_profile: null,
 };
 

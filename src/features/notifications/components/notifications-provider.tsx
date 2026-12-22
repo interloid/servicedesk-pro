@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import {
   createContext,
   useCallback,
@@ -78,6 +79,7 @@ export function NotificationsProvider({
   userId: string;
   children: ReactNode;
 }) {
+  const dates = useDateFormat();
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   const [notifications, setNotifications] = useState<
     NotificationFeedItem[] | null
@@ -109,7 +111,7 @@ export function NotificationsProvider({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter },
         (payload) => {
-          const item = toFeedItem(payload.new as NotificationRow);
+          const item = toFeedItem(payload.new as NotificationRow, dates);
           setNotifications((prev) =>
             prev && !prev.some((n) => n.id === item.id)
               ? sortNewestFirst([item, ...prev])
@@ -124,7 +126,7 @@ export function NotificationsProvider({
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "notifications", filter },
         (payload) => {
-          const item = toFeedItem(payload.new as NotificationRow);
+          const item = toFeedItem(payload.new as NotificationRow, dates);
           setNotifications((prev) =>
             prev
               ? sortNewestFirst(
@@ -156,7 +158,7 @@ export function NotificationsProvider({
     return () => {
       unsubscribe();
     };
-  }, [userId, reload]);
+  }, [userId, reload, dates]);
 
   const savePrefs = useCallback(async (next: NotificationPrefs) => {
     const prev = prefsRef.current;

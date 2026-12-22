@@ -31,7 +31,7 @@ export default async function TeamAndRolesPage() {
   // by then the whole roster has already been sent to the browser.
   const callerRole = await getCallerRole();
 
-  if (callerRole !== "Tenant Admin" && callerRole !== "Manager") {
+  if (callerRole !== "Workspace Admin" && callerRole !== "Manager") {
     notFound();
   }
 

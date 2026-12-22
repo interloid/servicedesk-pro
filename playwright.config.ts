@@ -37,13 +37,18 @@ const blanked = Object.fromEntries(
     .map((name) => [name, ""]),
 );
 
+// E2E_SKIP_VISUAL=1 leaves out the screenshot tests, as the CI e2e job does:
+// screenshots need an Argos token, and the baseline is uploaded from a laptop.
+const skipVisual = !!process.env.E2E_SKIP_VISUAL;
+
 // Uploads only with CI set, which `npm run test:visual` does. Checked here so a
 // missing token stops the run now, not after every test has finished.
+const uploadToArgos = !!process.env.CI && !skipVisual;
 const argosToken =
   process.env.ARGOS_TOKEN || readEnvFile(".env.local").ARGOS_TOKEN;
 if (argosToken) {
   process.env.ARGOS_TOKEN = argosToken;
-} else if (process.env.CI) {
+} else if (uploadToArgos) {
   throw new Error("Missing ARGOS_TOKEN. Add it to .env.local.");
 }
 
@@ -68,6 +73,7 @@ export default defineConfig({
   testDir: "e2e",
   // Not *.spec.ts: `vitest run` would collect those and fail on them.
   testMatch: "**/*.e2e.ts",
+  testIgnore: skipVisual ? "**/visual.e2e.ts" : undefined,
   globalSetup: "./e2e/support/global-setup.ts",
   outputDir: ".e2e/results",
   // Local Auth opens a database connection per request. More workers run the
@@ -81,7 +87,7 @@ export default defineConfig({
     // Uploads only on CI, or with CI=true: local renders aren't the baseline.
     [
       "@argos-ci/playwright/reporter",
-      createArgosReporterOptions({ uploadToArgos: !!process.env.CI }),
+      createArgosReporterOptions({ uploadToArgos }),
     ],
   ],
   use: {

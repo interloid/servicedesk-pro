@@ -59,8 +59,10 @@ export default async function CustomersPage({
       search={search}
       sort={sort}
       now={now}
-      canInvite={callerRole === "Tenant Admin"}
+      canInvite={callerRole === "Workspace Admin"}
       portalUrl={portalUrl}
+      // Home's "Add customer" quick action links here with ?invite=1.
+      openInvite={first(query.invite) === "1"}
     />
   );
 }

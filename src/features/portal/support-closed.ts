@@ -1,4 +1,5 @@
 import { formatOpeningLong } from "@/features/tickets/lib/sla";
+import type { DateFormatter } from "@/lib/datetime";
 import type { ClosedReason } from "@/features/tickets/lib/sla-calendar";
 
 /**
@@ -21,20 +22,24 @@ function closedLead(reason: ClosedReason): string {
     : "Support is currently closed.";
 }
 
-function resumes(closed: PortalSupportClosed): string {
+function resumes(closed: PortalSupportClosed, dates: DateFormatter): string {
   return closed.opensAt
-    ? `our team will resume support ${formatOpeningLong(Date.parse(closed.opensAt), Date.now())}`
+    ? `our team will resume support ${formatOpeningLong(Date.parse(closed.opensAt), Date.now(), dates)}`
     : "our team will get back to you when support reopens";
 }
 
 /** After the ticket is saved: "…created successfully, and our team will…". */
 export function supportClosedCreatedMessage(
   closed: PortalSupportClosed,
+  dates: DateFormatter,
 ): string {
-  return `${closedLead(closed.reason)} Your ticket has been created successfully, and ${resumes(closed)}.`;
+  return `${closedLead(closed.reason)} Your ticket has been created successfully, and ${resumes(closed, dates)}.`;
 }
 
 /** On the form, before they submit. */
-export function supportClosedFormMessage(closed: PortalSupportClosed): string {
-  return `${closedLead(closed.reason)} You can still create a ticket - ${resumes(closed)}.`;
+export function supportClosedFormMessage(
+  closed: PortalSupportClosed,
+  dates: DateFormatter,
+): string {
+  return `${closedLead(closed.reason)} You can still create a ticket - ${resumes(closed, dates)}.`;
 }

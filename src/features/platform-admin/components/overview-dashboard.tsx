@@ -358,7 +358,7 @@ export function OverviewDashboard({
             className={`${PLATFORM_BUTTON} w-full gap-1.5 bg-brand-700 text-white hover:bg-brand-800 sm:w-auto`}
           >
             <Link href="/platform/tenants">
-              Manage tenants
+              Manage workspaces
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </Button>
@@ -370,11 +370,11 @@ export function OverviewDashboard({
         <PlatformSectionHeading
           icon={Gauge}
           title="Key metrics"
-          description="Tenants, revenue, users and tickets across the platform."
+          description="Workspaces, revenue, users and tickets across the platform."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <KpiCard
-            label="Total tenants"
+            label="Total workspaces"
             value={String(metrics.totalTenants)}
             hint={`${metrics.activeTenants} active`}
             icon={Building2}
@@ -397,7 +397,7 @@ export function OverviewDashboard({
             }
           />
           <KpiCard
-            label="Paying tenants"
+            label="Paying workspaces"
             value={String(metrics.payingTenants)}
             hint={`${metrics.payingTenants} of ${metrics.totalTenants} tenants`}
             icon={CreditCard}
@@ -528,13 +528,13 @@ export function OverviewDashboard({
 
           <OverviewPanel
             title="Plan distribution"
-            description="Active tenants by plan"
+            description="Active workspaces by plan"
             icon={PieChartIcon}
             bodyClassName="flex flex-col justify-center"
           >
             {planTotal === 0 ? (
               <PlatformEmpty icon={PieChartIcon}>
-                No active tenants on any plan yet.
+                No active workspaces on any plan yet.
               </PlatformEmpty>
             ) : (
               <div className="flex flex-col items-center gap-6 sm:flex-row xl:flex-col 2xl:flex-row">
@@ -638,11 +638,11 @@ export function OverviewDashboard({
         <PlatformSectionHeading
           icon={TrendingUp}
           title="Growth"
-          description="New and cancelled workspaces, and who pays the most."
+          description="New and canceled workspaces, and who pays the most."
         />
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <OverviewPanel
-            title="New vs churned tenants"
+            title="New vs churned workspaces"
             description="Monthly movement across the last 12 months"
             icon={BarChart3}
             className="xl:col-span-2"
@@ -726,12 +726,12 @@ export function OverviewDashboard({
               </ResponsiveContainer>
             </div>
             <p className="mt-3 text-xs text-slate-400">
-              The current month is shown in full colour.
+              The current month is shown in full color.
             </p>
           </OverviewPanel>
 
           <OverviewPanel
-            title="Top tenants by MRR"
+            title="Top workspaces by MRR"
             description="Highest monthly recurring revenue"
             icon={Trophy}
             bodyClassName="px-5 pt-2 pb-3"

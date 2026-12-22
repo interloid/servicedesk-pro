@@ -1,3 +1,4 @@
+import type { DateSettings } from "@/lib/datetime";
 import { attachmentContentType } from "@/features/tickets/lib/attachments";
 import { tenantPath } from "@/lib/tenancy";
 
@@ -175,6 +176,8 @@ export type PortalTenant = {
   /** Branding's "show logo on portal": false hides the header mark entirely. */
   showLogoOnPortal: boolean;
   logoUrl: string | null;
+  /** How the portal writes dates: the workspace's locale and time zone. */
+  dateSettings: DateSettings;
 };
 
 /** The emails' teal, for a workspace that hasn't picked a primary colour. */

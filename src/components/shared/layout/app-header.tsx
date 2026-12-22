@@ -59,9 +59,7 @@ export function AppHeader({ identity }: { identity: ShellIdentity | null }) {
 
       <div className="flex min-w-0 flex-1 flex-col lg:flex-none lg:max-w-64 xl:max-w-80">
         <span className="hidden min-w-0 items-center gap-1 truncate text-xs text-slate-400 capitalize sm:flex">
-          <span className="truncate">
-            {identity?.org.name ?? "Tenant Workspace"}
-          </span>
+          <span className="truncate">{identity?.org.name ?? "Workspace"}</span>
           {page?.section && (
             <>
               <ChevronRight className="size-3 shrink-0" aria-hidden />

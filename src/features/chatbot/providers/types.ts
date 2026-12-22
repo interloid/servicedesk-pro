@@ -19,10 +19,37 @@ export type ProviderRunResult = {
   steps: number;
 };
 
+/** Tokens one model call used, from the response's usage field. */
+export type TokenUsage = { inputTokens: number; outputTokens: number };
+
+/** One model call with no tools: a prompt in, text out. */
+export type ProviderCompleteInput = {
+  system: string;
+  prompt: string;
+  /** Output cap for this call. */
+  maxTokens: number;
+};
+
+export type ProviderCompleteResult = {
+  /** The model's text, trimmed; empty when it refused or said nothing. */
+  text: string;
+  refused: boolean;
+  usage: TokenUsage;
+};
+
 export interface ChatProvider {
   readonly name: "anthropic" | "groq" | "ollama";
   readonly model: string;
   run(input: ProviderRunInput): Promise<ProviderRunResult>;
+  /** A single call without tools, for the agent assist actions. */
+  complete(input: ProviderCompleteInput): Promise<ProviderCompleteResult>;
+}
+
+/** A usage count as a whole number, whatever the API sent. */
+export function tokenCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.round(value)
+    : 0;
 }
 
 /**

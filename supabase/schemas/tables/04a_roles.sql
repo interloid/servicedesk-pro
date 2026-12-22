@@ -105,7 +105,7 @@ alter table public.roles enable row level security;
 
 insert into public.roles (key, name, description, base_role, is_system, sort_order)
 values
-    ('tenant_admin', 'Tenant Admin',
+    ('tenant_admin', 'Workspace Admin',
      'Has full control over the workspace, including team management, settings, billing, and subscriptions.',
      'tenant_admin', true, 0),
     ('manager', 'Manager',

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { CircleAlert, FilePlus2, Loader2, Pencil } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 
@@ -32,6 +33,7 @@ export function ChatDraftCard({
   ) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const dates = useDateFormat();
   const [edit, setEdit] = useState(draft);
   const [error, setError] = useState<string | null>(null);
   const [isCreating, startCreating] = useTransition();
@@ -56,7 +58,7 @@ export function ChatDraftCard({
           result.data.number,
           draft.subject,
           result.data.closed
-            ? supportClosedCreatedMessage(result.data.closed)
+            ? supportClosedCreatedMessage(result.data.closed, dates)
             : null,
         );
       } catch {

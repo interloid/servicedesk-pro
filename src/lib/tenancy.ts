@@ -94,15 +94,25 @@ const RESERVED_LABELS = new Set([
   "maintenance",
   // Where the proxy sends a blocked workspace's traffic.
   "blocked",
+  // The staff home screen, /{slug}/home.
+  "home",
+  // The public case study, /case-study (MARKETING_PATHS).
+  "case-study",
+  // The public privacy notice and terms, /privacy and /terms (MARKETING_PATHS).
+  "privacy",
+  "terms",
 ]);
 
 export const IS_LOCAL_HOST = PORTAL_BASE_HOSTNAME === "localhost";
-export const IS_VERCEL_APP_DOMAIN =
-  PORTAL_BASE_HOSTNAME.endsWith(".vercel.app");
+// Hosting providers' shared domains: their subdomains are other people's apps,
+// so a workspace can't have one there.
+export const IS_PLATFORM_APP_DOMAIN =
+  PORTAL_BASE_HOSTNAME.endsWith(".vercel.app") ||
+  PORTAL_BASE_HOSTNAME.endsWith(".herokuapp.com");
 
 export const SUBDOMAIN_ROUTING_AVAILABLE =
   !IS_LOCAL_HOST &&
-  !IS_VERCEL_APP_DOMAIN &&
+  !IS_PLATFORM_APP_DOMAIN &&
   !IPV4_LITERAL.test(PORTAL_BASE_HOSTNAME) &&
   !PORTAL_BASE_HOSTNAME.startsWith("[");
 
@@ -154,6 +164,7 @@ function normalizePath(path: string): string {
 }
 
 export const TENANT_ROUTES = {
+  HOME: "/home",
   TICKETS: "/tickets",
   VIEWS: "/views",
   CUSTOMERS: "/customers",
@@ -167,6 +178,7 @@ export const TENANT_ROUTES = {
   RESET_PASSWORD: "/reset-password",
 
   SETTINGS: {
+    GENERAL: "/settings/general",
     TEAM: "/settings/team",
     PORTAL: "/settings/customer-portal",
     BRANDING: "/settings/branding",
@@ -190,22 +202,26 @@ export const TENANT_ROUTES = {
   },
 } as const;
 
-export const DEFAULT_TENANT_PATH = TENANT_ROUTES.TICKETS;
+/** Where staff land: the home screen, which says what needs attention now. */
+export const DEFAULT_TENANT_PATH = TENANT_ROUTES.HOME;
 
 /**
  * The staff routes that have a page today. TENANT_ROUTES also reserves paths
- * for features still to come (knowledge base, macros, several settings
+ * for features still to come (macros, several settings
  * screens); the sidebar shows only these, so it never links to a 404.
  * tenancy.test.ts checks every entry against src/app.
  */
 export const SHIPPED_TENANT_ROUTES: ReadonlySet<string> = new Set<string>([
+  TENANT_ROUTES.HOME,
   TENANT_ROUTES.TICKETS,
   TENANT_ROUTES.VIEWS,
   TENANT_ROUTES.CUSTOMERS,
+  TENANT_ROUTES.KNOWLEDGE_BASE,
   TENANT_ROUTES.SLA,
   TENANT_ROUTES.REPORTS,
   TENANT_ROUTES.SETTINGS.TEAM,
   TENANT_ROUTES.SETTINGS.BRANDING,
+  TENANT_ROUTES.SETTINGS.CHANNELS,
   TENANT_ROUTES.SETTINGS.NOTIFICATIONS,
   TENANT_ROUTES.SETTINGS.AUDIT,
   TENANT_ROUTES.ACCOUNT.BILLING,
@@ -294,13 +310,31 @@ export const CENTRAL_PATHS = new Set<string>([
   APP_ROUTES.BLOCKED,
 ]);
 
+/**
+ * Public marketing pages beside the landing page. Unlike CENTRAL_PATHS, a
+ * signed-in visitor is not sent to their workspace: anyone may read them.
+ */
+export const MARKETING_PATHS = new Set<string>([
+  APP_ROUTES.CASE_STUDY,
+  APP_ROUTES.PRIVACY,
+  APP_ROUTES.TERMS,
+]);
+
+export function isMarketingPath(pathname: string): boolean {
+  return MARKETING_PATHS.has(pathname);
+}
+
 const CENTRAL_APP_FORM_PATHS = new Set<string>([
   APP_ROUTES.FORGOT_PASSWORD,
   APP_ROUTES.RESET_PASSWORD,
 ]);
 
 export function isCentralAppPath(pathname: string): boolean {
-  return isCentralPath(pathname) || CENTRAL_APP_FORM_PATHS.has(pathname);
+  return (
+    isCentralPath(pathname) ||
+    CENTRAL_APP_FORM_PATHS.has(pathname) ||
+    isMarketingPath(pathname)
+  );
 }
 
 export const TENANT_HINT_COOKIE = "sd_tenant";

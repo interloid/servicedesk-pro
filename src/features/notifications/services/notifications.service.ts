@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getWorkspaceDateFormat } from "@/lib/datetime.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -272,6 +273,8 @@ export async function listNotificationPrefsHistory(): Promise<
     throw fail("Couldn't load your settings history.", error);
   }
 
+  const dates = await getWorkspaceDateFormat(actor.tenantId);
+
   return ((data as PrefsAuditRow[] | null) ?? []).flatMap((row) => {
     const changes = Array.isArray(row.meta_json?.changes)
       ? (row.meta_json.changes as Record<string, unknown>[])
@@ -293,7 +296,7 @@ export async function listNotificationPrefsHistory(): Promise<
           channel,
           event,
           enabled: change.enabled,
-          time: formatRelative(row.created_at),
+          time: formatRelative(row.created_at, dates),
           createdAt: row.created_at,
         },
       ];
@@ -317,6 +320,8 @@ export async function listNotifications(): Promise<NotificationFeedItem[]> {
     throw fail("Couldn't load your notifications.", error);
   }
 
+  const dates = await getWorkspaceDateFormat(actor.tenantId);
+
   // payload_json is any JSON in the database; the feed reads it as an object.
   return (data ?? [])
     .map((row): NotificationRow => ({
@@ -328,7 +333,7 @@ export async function listNotifications(): Promise<NotificationFeedItem[]> {
           ? row.payload_json
           : null,
     }))
-    .map(toFeedItem);
+    .map((row) => toFeedItem(row, dates));
 }
 
 export async function markNotificationRead(

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/features/portal/services/portal.service", () => ({
   getPortalIdentity: mocks.getPortalIdentity,
 }));
+vi.mock("@/features/knowledge-base/services/kb.service", () => ({}));
 vi.mock("@/features/chatbot/providers", () => ({
   getChatProvider: mocks.getChatProvider,
 }));

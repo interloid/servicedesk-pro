@@ -1,9 +1,5 @@
-# Trunk-based deploys with tag promotion.
-#
-#   push to main       -> development, automatically
-#   push tag v1.2.3    -> production, after approval on the `production`
-#                         environment, and only for a commit that is on main
-#                         and has already deployed to development successfully
+# Every push to main deploys to production. There is one environment: the
+# `production` GitHub environment, its Supabase project and its Heroku app.
 #
 # Order within a deploy, so new app code never runs against an old schema:
 #   1. CI checks (ci.yml)
@@ -15,21 +11,22 @@
 #   4. Edge Functions        secrets from GitHub, then the PayPal sandbox
 #                            plans and webhook (skipped for live PayPal), then
 #                            supabase functions deploy
-#   5. App                   variables from GitHub synced to Vercel, then the
-#                            Vercel CLI (Vercel's own Git deploys are off for
-#                            main, see vercel.json)
+#   5. App                   variables from GitHub synced to the Heroku app's
+#                            config vars, then a Heroku build of this commit
+#                            (Heroku's own GitHub auto-deploys stay off, so
+#                            app code never goes live before its migration)
 #
 # The GitHub environment is the one place every deployed value is set:
-# scripts/ci/sync-env.mjs lists them and pushes them to Supabase and Vercel.
+# scripts/ci/sync-env.mjs lists them and pushes them to Supabase and Heroku.
 #
-# Rollback: promote the previous deployment in Vercel, or run this workflow by
-# hand on an older tag with "app only" ticked. Setup: docs/deployment.md.
+# Rollback: `heroku rollback` (or Activity -> Roll back in the dashboard), or
+# revert the change in a PR. "App only" runs this by hand on an older tag.
+# Setup: docs/deployment.md.
 name: Deploy
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       app_only:
@@ -40,87 +37,29 @@ on:
 permissions:
   contents: read
 
-# One deploy per environment at a time, and never cancel one halfway through a
-# migration.
+# One deploy at a time, and never cancel one halfway through a migration.
 concurrency:
-  group: deploy-${{ github.ref_type == 'tag' && 'production' || 'development' }}
+  group: deploy-production
   cancel-in-progress: false
 
 jobs:
-  # Production only: the tag must name a commit that development already ran.
-  verify-release:
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      deployments: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Tag is a release version
-        run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Release tags look like v1.2.3; got '$GITHUB_REF_NAME'."
-            exit 1
-          fi
-
-      - name: Commit is on main
-        run: |
-          git fetch --quiet origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on main. Tag a commit from main."
-            exit 1
-          fi
-
-      - name: Commit deployed to development successfully
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ids=$(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$GITHUB_SHA&environment=development&per_page=100" --jq '.[].id')
-          for id in $ids; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0].state')
-            if [ "$state" = "success" ]; then
-              echo "Development deployment $id of $GITHUB_SHA succeeded."
-              exit 0
-            fi
-          done
-          echo "::error::$GITHUB_SHA has no successful development deployment. Let the main deploy finish (or fix it) before tagging."
-          exit 1
-
   checks:
-    needs: verify-release
-    # Runs for main, and for a tag once verify-release has passed.
-    if: >-
-      always() &&
-      (github.ref_name == 'main' || github.ref_type == 'tag') &&
-      (needs.verify-release.result == 'success' || needs.verify-release.result == 'skipped')
     uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: [verify-release, checks]
-    if: >-
-      always() &&
-      (github.ref_name == 'main' || github.ref_type == 'tag') &&
-      needs.checks.result == 'success' &&
-      (needs.verify-release.result == 'success' || needs.verify-release.result == 'skipped')
+    needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
-      name: ${{ github.ref_type == 'tag' && 'production' || 'development' }}
+      name: production
       url: ${{ steps.app.outputs.url }}
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      VERCEL_ENV: ${{ github.ref_type == 'tag' && 'production' || 'preview' }}
-      DEPLOY_ENV: ${{ github.ref_type == 'tag' && 'production' || 'development' }}
-      APP_DOMAIN_ALIAS: ${{ vars.APP_DOMAIN_ALIAS }}
+      HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+      HEROKU_APP_NAME: ${{ vars.HEROKU_APP_NAME }}
+      DEPLOY_ENV: production
       APP_ONLY: ${{ inputs.app_only == true }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -129,11 +68,11 @@ jobs:
         run: |
           missing=""
           for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF \
-                      VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+                      HEROKU_API_KEY HEROKU_APP_NAME; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing in the '${{ github.ref_type == 'tag' && 'production' || 'development' }}' environment:$missing. See docs/deployment.md."
+            echo "::error::Missing in the 'production' environment:$missing. See docs/deployment.md."
             exit 1
           fi
 
@@ -184,8 +123,8 @@ jobs:
       - name: Apply auth settings
         if: env.APP_ONLY != 'true'
         env:
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
-          NEXT_PUBLIC_SITE_NAME: ${{ vars.NEXT_PUBLIC_SITE_NAME }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || secrets.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_SITE_NAME: ${{ vars.NEXT_PUBLIC_SITE_NAME || secrets.NEXT_PUBLIC_SITE_NAME }}
           SUPABASE_SITE_URL: ${{ vars.SUPABASE_SITE_URL }}
           SUPABASE_REDIRECT_URLS: ${{ vars.SUPABASE_REDIRECT_URLS }}
           FROM_EMAIL: ${{ vars.FROM_EMAIL || secrets.FROM_EMAIL }}
@@ -206,13 +145,11 @@ jobs:
           VARS_JSON: ${{ toJSON(vars) }}
         run: node scripts/ci/sync-env.mjs supabase
 
-      # Both environments, each with its own PayPal SANDBOX account: the
-      # product and the Pro / Business plans
+      # With a PayPal SANDBOX account: the product and the Pro / Business plans
       # (scripts/ci/bootstrap/paypal-sandbox.mjs). Created on the first deploy
       # of a project, then only checked; their ids replace the seed's
-      # PAYPAL-PENDING-* codes in public.plans. If an environment's
-      # PAYPAL_BASE_URL is live PayPal (only production may be), this and the
-      # next two steps are skipped: live plans stay a deliberate, manual step.
+      # PAYPAL-PENDING-* codes in public.plans. If PAYPAL_BASE_URL is live
+      # PayPal, this and the next two steps are skipped: live plans stay a deliberate, manual step.
       - name: PayPal sandbox plans
         id: paypal
         if: env.APP_ONLY != 'true'
@@ -228,7 +165,7 @@ jobs:
           case "${PAYPAL_BASE_URL%/}" in
             ""|"https://api-m.sandbox.paypal.com") ;;
             *)
-              echo "::notice::PAYPAL_BASE_URL is ${PAYPAL_BASE_URL%/}, not the sandbox. Skipping plan and webhook setup; set the live plan ids by hand (docs/deployment.md, 3.D)."
+              echo "::notice::PAYPAL_BASE_URL is ${PAYPAL_BASE_URL%/}, not the sandbox. Skipping plan and webhook setup; set the live plan ids by hand (docs/deployment.md, 2.D step 6)."
               echo "sandbox=false" >> "$GITHUB_OUTPUT"
               exit 0 ;;
           esac
@@ -318,42 +255,19 @@ jobs:
             --project-ref "$SUPABASE_PROJECT_REF" \
             ${PLATFORM_ADMIN_EMAIL:+--email "$PLATFORM_ADMIN_EMAIL"}
 
-      # Writes the GitHub values into the Vercel project: Production for a
-      # release tag, Preview scoped to the main branch for development. Vercel's
-      # own redeploy and rollback then use the same values.
-      - name: Sync app variables to Vercel
+      # Writes the GitHub values into the Heroku app, in one release. Heroku's own rollback then restores
+      # the values that went with the build it rolls back to.
+      - name: Sync app variables to Heroku
         env:
           SECRETS_JSON: ${{ toJSON(secrets) }}
           VARS_JSON: ${{ toJSON(vars) }}
-        run: node scripts/ci/sync-env.mjs vercel
+        run: node scripts/ci/sync-env.mjs heroku
 
-      # The Supabase URL and keys are compiled into the build, so each
-      # environment is built separately, from the same commit.
-      - name: Build the app
-        env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
-          VARS_JSON: ${{ toJSON(vars) }}
-        run: |
-          if [ "$VERCEL_ENV" = "production" ]; then
-            npx --yes vercel@65.5.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
-          else
-            npx --yes vercel@65.5.0 pull --yes --environment=preview --git-branch=main --token="$VERCEL_TOKEN"
-          fi
-          # Vercel never returns sensitive values, so the build gets them from
-          # GitHub directly.
-          node scripts/ci/sync-env.mjs build-env
-          npx --yes vercel@65.5.0 build --environment="$VERCEL_ENV" --token="$VERCEL_TOKEN"
-
+      # Heroku builds this commit with the config vars just written: the
+      # Supabase URL and keys are compiled into the bundle, so the build always
+      # gets the values just synced.
       - name: Deploy the app
         id: app
-        run: |
-          url=$(npx --yes vercel@65.5.0 deploy --prebuilt --environment="$VERCEL_ENV" --token="$VERCEL_TOKEN")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          # Development only: point a fixed domain at the newest build.
-          if [ "$VERCEL_ENV" = "preview" ] && [ -n "$APP_DOMAIN_ALIAS" ]; then
-            # Through the API, not `vercel alias set`: the CLI looks up the
-            # token's user first, which fails with "User not found." for a
-            # team-scoped token even with --scope.
-            node scripts/ci/vercel-alias.mjs "$url" "$APP_DOMAIN_ALIAS"
-            echo "url=https://$APP_DOMAIN_ALIAS" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || secrets.NEXT_PUBLIC_SITE_URL }}
+        run: node scripts/ci/heroku-deploy.mjs

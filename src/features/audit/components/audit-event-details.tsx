@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Copy, FileText, ScrollText } from "lucide-react";
 import { toast } from "sonner";
@@ -115,13 +116,12 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
  */
 export function AuditEventDetails({
   event,
-  timeZone,
   now,
 }: {
   event: AuditEvent;
-  timeZone: string;
   now: number;
 }) {
+  const dates = useDateFormat();
   const ActionIcon = AUDIT_ACTION_ICONS[event.action];
   const relative = formatRelativeTime(event.createdAt, now);
   const failed = event.result === "failure";
@@ -162,7 +162,7 @@ export function AuditEventDetails({
                 {event.summary}
               </p>
               <p className="mt-0.5 text-xs text-slate-500">
-                {formatAuditTimestamp(event.createdAt, timeZone)}
+                {formatAuditTimestamp(event.createdAt, dates)}
                 {relative ? ` (${relative})` : ""}
               </p>
             </div>

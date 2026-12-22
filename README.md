@@ -7,23 +7,24 @@ This README is the handover guide for developers. It explains how to run the pro
 ## Contents
 
 1. [Read this first](#read-this-first)
-2. [Features](#features)
-3. [Tech stack](#tech-stack)
-4. [Local setup](#local-setup)
-5. [Environment variables](#environment-variables)
-6. [Commands](#commands)
-7. [Project structure](#project-structure)
-8. [Architecture](#architecture)
-9. [Core systems](#core-systems)
-10. [Database](#database)
-11. [Coding conventions](#coding-conventions)
-12. [How to make common changes](#how-to-make-common-changes)
-13. [Testing](#testing)
-14. [Seed data](#seed-data)
-15. [Deployment](#deployment)
-16. [Operations and troubleshooting](#operations-and-troubleshooting)
-17. [Known gaps](#known-gaps)
-18. [More documentation](#more-documentation)
+2. [Demo and walkthrough videos](#demo-and-walkthrough-videos)
+3. [Features](#features)
+4. [Tech stack](#tech-stack)
+5. [Local setup](#local-setup)
+6. [Environment variables](#environment-variables)
+7. [Commands](#commands)
+8. [Project structure](#project-structure)
+9. [Architecture](#architecture)
+10. [Core systems](#core-systems)
+11. [Database](#database)
+12. [Coding conventions](#coding-conventions)
+13. [How to make common changes](#how-to-make-common-changes)
+14. [Testing](#testing)
+15. [Seed data](#seed-data)
+16. [Deployment](#deployment)
+17. [Operations and troubleshooting](#operations-and-troubleshooting)
+18. [Known gaps](#known-gaps)
+19. [More documentation](#more-documentation)
 
 ## Read this first
 
@@ -35,6 +36,22 @@ These rules prevent the most expensive mistakes on this project:
 - **Don't edit applied migrations.** Add a new migration, and update the matching file in `supabase/schemas/`.
 - **Read the local Next.js docs.** This version has breaking changes from older releases. For example, request handling lives in `src/proxy.ts`. Read the relevant guide in `node_modules/next/dist/docs/` before changing framework code.
 - **Keep `verify_jwt = true` on scheduled functions.** These functions rely on the gateway to verify the token signature. `paypal-webhook` is the only exception, because it verifies PayPal signatures itself.
+
+## Demo and walkthrough videos
+
+To show the product to a client, follow the [demo script](docs/demo-script.md): ten steps in about five minutes, with what to click and what to say for each role.
+
+Screen recordings of each role. They also play on the public case study page (`/case-study`):
+
+| Video                                                   | Role            | Covers                                   |
+| ------------------------------------------------------- | --------------- | ---------------------------------------- |
+| [Running a workspace](public/tenant_admin.webm)         | Workspace Admin | Home, the ticket queue and the team      |
+| [Setting SLA policies](public/tenant_admin_policy.webm) | Workspace Admin | SLA targets, business hours and holidays |
+| [The customer portal](public/customer_portal.webm)      | Customer        | Raising and following requests           |
+| [Plans and billing](public/bill_admin.webm)             | Billing Admin   | Plan, invoices and payment details       |
+| [The platform console](public/platform_admin.webm)      | Platform Admin  | Workspaces, plans, billing and audit     |
+
+The videos are `.webm` files in `public/`. If you add or rename one, update this table, the `WALKTHROUGHS` list in `src/app/case-study/page.tsx` and the list at the end of the demo script.
 
 ## Features
 
@@ -64,7 +81,7 @@ These rules prevent the most expensive mistakes on this project:
 | Email      | Gmail API for queued app email, Supabase Auth for its own auth email            |
 | Monitoring | Sentry                                                                          |
 | Testing    | Vitest, SQL authorization suite, Playwright, Argos                              |
-| Hosting    | Vercel for the app, Supabase for the backend                                    |
+| Hosting    | Heroku for the app, Supabase for the backend                                    |
 
 ## Local setup
 
@@ -270,7 +287,7 @@ Every workspace has a unique slug.
 | Platform console | `/platform`       |
 | New workspace    | `/setup`          |
 
-On a real domain, a workspace can also be reached by subdomain (`{slug}.example.com`). Subdomain routing is turned off for `localhost`, `*.vercel.app`, and IP addresses, so use paths there.
+On a real domain, a workspace can also be reached by subdomain (`{slug}.example.com`). Subdomain routing is turned off for `localhost`, `*.vercel.app`, `*.herokuapp.com`, and IP addresses, so use paths there.
 
 `src/proxy.ts` runs on requests and handles routing, session refresh, role checks, maintenance mode, and workspace blocks. The rules live in `src/lib/tenancy.ts`.
 
@@ -614,7 +631,7 @@ npx playwright show-trace .e2e/results/<test>/trace.zip  # Debug a failure
 npm run e2e:stack:stop            # Remove the stack and its data
 ```
 
-Add `DOCKER_CONTEXT=default` in front of the stack commands if Docker points at a dead context. Rerun `npm run e2e:stack` after adding a migration, or to clear the tickets that test runs create.
+Add `DOCKER_CONTEXT=default` in front of the stack commands if Docker points at a dead context. If `npm run e2e:stack` reports that `supabase start` failed, another local Supabase stack is usually holding a shared port or container name: stop it with `supabase stop` (or `supabase stop --project-id <id>`) and rerun. The script works with both GNU sed (Linux) and BSD sed (macOS). Rerun `npm run e2e:stack` after adding a migration, or to clear the tickets that test runs create.
 
 When adding tests:
 
@@ -707,13 +724,13 @@ Trunk-based. Feature branches merge into `main` through a pull request once CI p
 
 ### Release order
 
-GitHub Actions deploys every merge to `main` to the **development** environment. A release tag (`v1.2.3`) on a commit that has already deployed to development promotes that commit to **production**, after an approval. Each environment has its own Supabase project. Every deploy runs the CI checks, then `supabase db push`, then `supabase functions deploy`, then the app through the Vercel CLI, in that order, because new app code can depend on new database objects. Setup, releasing, hotfixes and rollback are in [docs/deployment.md](docs/deployment.md).
+GitHub Actions deploys every merge to `main` straight to **production**: one Supabase project and one Heroku app. Every deploy runs the CI checks, then `supabase db push`, then `supabase functions deploy`, then the app as a Heroku build, in that order, because new app code can depend on new database objects. Setup and rollback are in [docs/deployment.md](docs/deployment.md).
 
 Migrations recorded as applied don't prove that a function was redeployed. The pipeline deploys every function on each run; check with `supabase functions list` if in doubt.
 
 ### New environment checklist
 
-[docs/deployment.md](docs/deployment.md) covers setting up an environment: the GitHub environment, Vercel variables, the bootstrap workflow for seeds, and the dashboard-only steps (access token hook, Auth URLs, function and Vault secrets, PayPal plans and webhook). After it's up, create a workspace at `/setup`, then test a ticket, an email, and a payment.
+[docs/deployment.md](docs/deployment.md) covers setting up an environment: the GitHub environment, the Heroku apps, the bootstrap workflow for seeds, and the dashboard-only steps (access token hook, Auth URLs, function and Vault secrets, PayPal plans and webhook). After it's up, create a workspace at `/setup`, then test a ticket, an email, and a payment.
 
 ## Operations and troubleshooting
 
@@ -773,12 +790,15 @@ Check these before relying on the related feature. This list was last reviewed o
 
 ## More documentation
 
-| Document                                                                      | Use it for                                  |
-| ----------------------------------------------------------------------------- | ------------------------------------------- |
-| [Security architecture](docs/security/security-architecture.md)               | System design and trust boundaries          |
-| [Security assessment](docs/security/application-security-assessment.md)       | Detailed findings                           |
-| [Remediation tracker](docs/security/security-remediation-tracker.md)          | Status of each finding. Next ID: `SEC-036`. |
-| [Security testing methodology](docs/security/security-testing-methodology.md) | How security testing is done                |
-| [Tenant isolation tests](docs/security/tenant-isolation-tests.md)             | Isolation test cases                        |
-| [PayPal card metadata](docs/paypal-card-metadata.md)                          | How cards are taken, and what data exists   |
-| [Code reviews](docs/reviews/)                                                 | Past reviews and their fix tracking tables  |
+| Document                                                                      | Use it for                                    |
+| ----------------------------------------------------------------------------- | --------------------------------------------- |
+| [Demo script](docs/demo-script.md)                                            | Giving the five-minute client demo            |
+| [Security architecture](docs/security/security-architecture.md)               | System design and trust boundaries            |
+| [Security assessment](docs/security/application-security-assessment.md)       | Detailed findings                             |
+| [Remediation tracker](docs/security/security-remediation-tracker.md)          | Status of each finding. Next ID: `SEC-036`.   |
+| [Security testing methodology](docs/security/security-testing-methodology.md) | How security testing is done                  |
+| [Tenant isolation tests](docs/security/tenant-isolation-tests.md)             | Isolation test cases                          |
+| [PayPal card metadata](docs/paypal-card-metadata.md)                          | How cards are taken, and what data exists     |
+| [Code reviews](docs/reviews/)                                                 | Past reviews and their fix tracking tables    |
+| [Contributing](CONTRIBUTING.md)                                               | Branches, commits, checks and pull requests   |
+| [Code of conduct](CODE_OF_CONDUCT.md)                                         | Expected behaviour and how to report problems |

@@ -1,6 +1,7 @@
 import type { Database } from "@/lib/supabase/database.types";
 import type { ViewFilter } from "@/features/saved-view/filters";
 import type { SlaCalendar } from "@/features/tickets/lib/sla-calendar";
+import type { TicketSort } from "@/features/tickets/lib/sort";
 import type { DurationUnit } from "@/features/sla-policies/duration";
 
 /** From the database enum, so a new status reaches every switch on it. */
@@ -185,6 +186,8 @@ export interface Ticket {
   first_response_at?: string | null;
   resolved_at?: string | null;
   closed_at?: string | null;
+  /** Last change to the ticket row: status, priority, assignee, a reply. */
+  updated_at?: string;
   tags?: TicketTag[];
   /** The requester, embedded; null when the customer row is gone. */
   customers: {
@@ -224,8 +227,8 @@ export interface FetchTicketsOptions {
   viewFilter?: ViewFilter | null;
   page?: number;
   limit?: number;
-  sort?: "subject" | "created_at";
-  sortOrder?: "asc" | "desc";
+  /** Defaults to the nearest SLA deadline first (DEFAULT_TICKET_SORT). */
+  sort?: TicketSort;
 }
 
 export interface TicketAttachment {

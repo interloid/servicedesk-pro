@@ -2,7 +2,7 @@
 /**
  * PayPal SANDBOX catalog for a development project: one product, and a Pro and
  * a Business monthly plan under it -- plus their yearly plans when public.plans
- * has the annual rows. Run by bootstrap-development.yml.
+ * has the annual rows. Run by bootstrap.yml.
  *
  *   node scripts/ci/bootstrap/paypal-sandbox.mjs plans    product + plans
  *   node scripts/ci/bootstrap/paypal-sandbox.mjs webhook  webhook endpoint

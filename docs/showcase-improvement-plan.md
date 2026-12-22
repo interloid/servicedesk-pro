@@ -1,6 +1,8 @@
 # Showcase improvement plan
 
-Written 2026-12-14. Based on [the showcase readiness audit](showcase-audit.md) of the same date.
+Written 2026-12-14, revised 2026-12-15. Based on [the showcase readiness audit](showcase-audit.md) of 2026-12-14.
+
+The 2026-12-15 revision: T01 now covers a second DOMPurify advisory; T07, T12, T13 and T18 had steps that would not work as written and are corrected; and a new Tier 5 (T23–T25) covers the audit FAILs the plan used to leave out, so every FAIL in the audit now has a task.
 
 ## Why this plan exists
 
@@ -28,30 +30,48 @@ The engineering underneath is already strong: tenant isolation is proven by 266 
 
 ## Summary
 
-| Task | Tier | What                                               | Audit IDs                                 | Effort   | Needs decision   |
-| ---- | ---- | -------------------------------------------------- | ----------------------------------------- | -------- | ---------------- |
-| T01  | 1    | Upgrade DOMPurify                                  | SEC-13                                    | 15 min   | —                |
-| T02  | 1    | Retire the old cron secret                         | SEC-01                                    | 30 min   | Dashboard access |
-| T03  | 1    | Demo mode: read-only console, locked demo accounts | SEC-16                                    | 1 day    | Yes              |
-| T04  | 1    | Nightly demo data reset                            | WF-06                                     | 4–6 h    | —                |
-| T05  | 1    | Stop demo auth emails reaching real domains        | WF-10                                     | 1–2 h    | —                |
-| T06  | 1    | Custom domain and "reference build" label          | DEP-11, DOC-07                            | 2 h      | Yes              |
-| T07  | 1    | LICENSE, privacy and terms pages                   | DOC-08, DOC-09, AI-01                     | 4–6 h    | Yes              |
-| T08  | 1    | Fix the e2e stack script on macOS                  | TEST-04                                   | 30 min   | —                |
-| T09  | 2    | Staff home dashboard                               | new                                       | 1–2 days | —                |
-| T10  | 2    | Sort the ticket queue by urgency                   | DES-05                                    | 3–5 h    | —                |
-| T11  | 2    | Billing that works in the demo                     | WF-02                                     | 4–8 h    | —                |
-| T12  | 2    | Fix the demo sign-in tiles                         | WF-05, WF-11                              | 1 h      | —                |
-| T13  | 2    | One date format and consistent wording             | WF-12, DES-07                             | 1 day    | —                |
-| T14  | 2    | Phone and tablet check                             | DES-02                                    | 4 h      | —                |
-| T15  | 3    | Email to ticket                                    | new                                       | 4–6 days | Yes              |
-| T16  | 3    | AI help for agents                                 | new, AI-01, AI-05, AI-06                  | 3–5 days | Yes              |
-| T17  | 3    | Simple knowledge base                              | new, WF-11                                | 3–4 days | —                |
-| T18  | 4    | Fresh measurements and a case study                | PERF-01, PERF-05, PERF-09, DOC-04, DOC-05 | 1–2 days | —                |
-| T19  | 4    | Demo script and video                              | DOC-06                                    | 1 day    | —                |
-| T20  | 4    | Security one-pager                                 | —                                         | 3 h      | —                |
-| T21  | 4    | README screenshots and diagram                     | DOC-01, DOC-03                            | 3 h      | —                |
-| T22  | 4    | Make CI real protection                            | CI-03, CI-09, TEST-03                     | 4–6 h    | Repo admin       |
+| Task | Tier | What                                               | Audit IDs                                 | Effort   | Needs decision   | Completed  |
+| ---- | ---- | -------------------------------------------------- | ----------------------------------------- | -------- | ---------------- | ---------- |
+| T01  | 1    | Upgrade DOMPurify                                  | SEC-13                                    | 15 min   | —                | Yes        |
+| T02  | 1    | Retire the old cron secret                         | SEC-01                                    | 30 min   | Dashboard access | Unverified |
+| T03  | 1    | Demo mode: read-only console, locked demo accounts | SEC-16                                    | 1 day    | Yes              | Yes        |
+| T04  | 1    | Nightly demo data reset                            | WF-06                                     | 4–6 h    | —                | Yes        |
+| T05  | 1    | Stop demo auth emails reaching real domains        | WF-10                                     | 1–2 h    | —                | No         |
+| T06  | 1    | Custom domain and "reference build" label          | DEP-11, DOC-07                            | 2 h      | Yes              | Partly     |
+| T07  | 1    | LICENSE, privacy and terms pages                   | DOC-08, DOC-09, AI-01                     | 4–6 h    | Yes              | Yes        |
+| T08  | 1    | Fix the e2e stack script on macOS                  | TEST-04                                   | 30 min   | —                | Unverified |
+| T09  | 2    | Staff home dashboard                               | new                                       | 1–2 days | —                | Yes        |
+| T10  | 2    | Sort the ticket queue by urgency                   | DES-05                                    | 3–5 h    | —                | Yes        |
+| T11  | 2    | Billing that works in the demo                     | WF-02                                     | 4–8 h    | —                | Yes        |
+| T12  | 2    | Fix the demo sign-in tiles                         | WF-05, WF-11                              | 1 h      | —                | Yes        |
+| T13  | 2    | One date format and consistent wording             | WF-12, DES-07                             | 1 day    | —                | Partly     |
+| T14  | 2    | Phone and tablet check                             | DES-02                                    | 4 h      | —                | No         |
+| T15  | 3    | Email to ticket                                    | new                                       | 4–6 days | Yes              | Yes        |
+| T16  | 3    | AI help for agents                                 | new, AI-01, AI-05, AI-06                  | 3–5 days | Yes              | Partly     |
+| T17  | 3    | Simple knowledge base                              | new, WF-11                                | 3–4 days | —                | Yes        |
+| T18  | 4    | Fresh measurements and a case study                | PERF-01, PERF-05, PERF-09, DOC-04, DOC-05 | 1–2 days | —                | Partly     |
+| T19  | 4    | Demo script and video                              | DOC-06                                    | 1 day    | —                | Yes        |
+| T20  | 4    | Security one-pager                                 | —                                         | 3 h      | —                | Partly     |
+| T21  | 4    | README screenshots and diagram                     | DOC-01, DOC-03                            | 3 h      | —                | No         |
+| T22  | 4    | Make CI real protection                            | CI-03, CI-09, TEST-03                     | 4–6 h    | Repo admin       | Partly     |
+| T23  | 5    | Close the open security gaps                       | SEC-05, SEC-06, SEC-11, SEC-15            | 1–2 days | —                | Yes        |
+| T24  | 5    | Operations basics                                  | OPS-01, OPS-02, OPS-07, DEP-06, DEP-07    | 1–2 days | Dashboard access | No         |
+| T25  | 5    | Code health                                        | ARCH-03, ARCH-09, ARCH-11, TEST-06        | 1–2 days | —                | No         |
+
+### Status check, 2026-12-17 (T16–T25)
+
+Checked against the code on `feat/showcase-improve`, including uncommitted work.
+
+- **T16 Partly.** Summarise, suggest reply and triage exist with the "AI suggestion" label, a per-plan daily cap and token logging in `ai_usage_events`, and 27 eval cases in `src/features/chatbot/evals/`. Missing: the eval score recorded in `docs/` (AI-06 still FAIL in the audit).
+- **T17 Yes.** Articles with RLS, staff pages, portal Help, the assistant's `search-help-articles` tool and authz cases 90–91.
+- **T18 Partly.** The case study is a public page (`/case-study`, `src/app/case-study/page.tsx`), not `docs/case-study.md`. Missing: `@vercel/speed-insights`, Lighthouse results and a fresh k6 run; the newest load result is still 2026-11-05.
+- **T19 Yes.** `docs/demo-script.md` gives the ten-step, five-minute demo, and the README links the five role walkthrough videos (`public/*.webm`), which also play on the case study page. They are five short recordings, one per role, rather than one 2–3 minute video.
+- **T20 Partly.** The security tracker has been brought in line with the code (uncommitted). Missing: `docs/security-overview.md`.
+- **T21 No.** No `docs/images/` screenshots, and the chatbot variables aren't in the README's environment tables.
+- **T22 Partly.** `.github/dependabot.yml`, the CI e2e job and the create-and-assign test exist (CI job uncommitted). Missing (repo admin): the `main` ruleset requires no status checks, and there is no `v*` tag ruleset.
+- **T23 Yes.** Active-membership write policies, the `resendInvite` rank check, bucket MIME types, and console changes written to the audit table.
+- **T24 No.** No `/api/health` route, no request ID in `src/proxy.ts`, and `docs/deployment.md` has no backup, spend-limit or teardown sections.
+- **T25 No.** No migration indexing `attachments(ticket_id)`, `attachments(message_id)` or `memberships(user_id)`; no `deno check` in CI; no coverage thresholds; no `docs/adr/`.
 
 ## Owner decisions needed
 
@@ -69,12 +89,12 @@ Get these answered before starting the related tasks:
 
 ### T01: Upgrade DOMPurify (SEC-13)
 
-**Why.** DOMPurify 3.4.17, pulled in by jsPDF, has a high-severity advisory (GHSA-hrxw-jjj6-2g2j). `npm run audit` fails, so CI fails on every pull request until this is fixed.
+**Why.** DOMPurify 3.4.17, pulled in by jsPDF, has two high-severity advisories (GHSA-hrxw-jjj6-2g2j, and GHSA-qm7q-q8h9-jg8q, published after the audit and fixed only in 3.5.0). `npm run audit` fails, so CI fails on every pull request until this is fixed.
 
 **Do.**
 
-1. Run `npm audit fix`. If jsPDF doesn't take the new version, add an `overrides` entry for `dompurify` at `^3.5.0` in `package.json`.
-2. Run `npm audit fix` for the development tree too (the critical `cross-spawn` advisory and the `minimatch` advisories).
+1. Run `npm audit fix`. Check `npm ls dompurify` shows 3.5.0 or later (3.5.1 is current); 3.4.18 fixes only the first advisory. If jsPDF doesn't take it, add an `overrides` entry for `dompurify` at `^3.5.0` in `package.json`.
+2. The same `npm audit fix` clears the low `minimatch` advisory (production tree, under `glob`) and the development-only ones (the critical `cross-spawn` and four moderate).
 3. Export a report PDF from the Reports page to confirm jsPDF still works.
 
 **Files.** `package.json`, `package-lock.json`.
@@ -146,7 +166,7 @@ Get these answered before starting the related tasks:
 **Do.**
 
 1. Assign the chosen domain in Vercel (Settings → Domains), and update `NEXT_PUBLIC_SITE_URL` and `APP_DOMAIN_ALIAS` in the GitHub environment.
-2. Add a short line to the landing footer (`src/app/page.tsx:493-536`) and the top of the README: "Reference build: a working demonstration of a multi-tenant help desk. All companies and people in the demo are fictional."
+2. Add a short line to the landing footer (`src/app/page.tsx:471-552`) and the top of the README: "Reference build: a working demonstration of a multi-tenant help desk. All companies and people in the demo are fictional."
 3. Name the demo URL in the README.
 
 **Done when.** The demo opens on the custom domain with a valid certificate, and both the footer and the README carry the label.
@@ -166,7 +186,7 @@ Get these answered before starting the related tasks:
    - no analytics or advertising cookies (only sign-in cookies)
    - a contact address
 3. Link both pages from the landing footer and the portal footer.
-4. Change the chat chip from "Automated assistant" to "AI assistant" (`src/features/chatbot/components/portal-chat-widget.tsx:518-521`), and add a one-line note: "AI can make mistakes. Check important details." Remove the instruction to hide which AI runs it (`src/features/chatbot/lib/prompt.ts:22`).
+4. Change the chat chip from "Automated assistant" to "AI assistant" (`src/features/chatbot/components/portal-chat-widget.tsx:518-521`), and add a one-line note: "AI can make mistakes. Check important details." In the Privacy rule of `src/features/chatbot/lib/prompt.ts:22`, let the assistant say it is an AI assistant when asked. It can keep the model name and its configuration private.
 
 **Done when.** `/privacy` and `/terms` load and are linked from both footers, `gh repo view` shows a licence, and the chat shows the AI label.
 
@@ -237,8 +257,9 @@ Keep the real PayPal path unchanged when `DEMO_MODE` is off.
 **Do.** In `src/features/auth/demo-accounts.ts`:
 
 1. The Manager tile says "Juniper Ridge Energy" but signs in as a Cedar Health Group manager (line 82). Correct the organisation.
+   The tile's account is `brandon.murphy@cedarhealthgroup.com` (line 94).
 2. The Manager tile promises "Review the audit log", but Cedar is on the Pro plan, where the audit log is locked. Remove the line, or switch the tile to the Juniper manager (`emily.johnson@juniperridgeenergy.com`, Business plan).
-3. Remove promises of features that don't exist: "Knowledge base, macros and templates" (line 110) and "channels, integrations and security" (line 66). Bring them back only when T17 or other work ships them.
+3. Remove promises of features that don't exist: "Knowledge base, macros and templates" (line 110) and "Branding, channels, integrations and security" on the Tenant Admin tile (line 67; keep "Branding", which exists). Bring them back only when T17 or other work ships them.
 4. Add a **Billing Admin** tile (`ryan.nguyen@cedarhealthgroup.com` or `ashley.washington@juniperridgeenergy.com`).
 
 **Done when.** Every line on every tile is true when you sign in with it.
@@ -254,9 +275,9 @@ Keep the real PayPal path unchanged when `DEMO_MODE` is off.
 
 1. Add one formatter module, such as `src/lib/format-date.ts`, that formats with the **workspace's** locale and time zone. Add a locale setting to the workspace (`en-US` default, `en-GB` option) if one doesn't exist. Replace every hard-coded `toLocale*String("en-US" | "en-GB")` and `Intl.DateTimeFormat` with it.
 2. Choose US English for interface text and use it everywhere. Use "Sign in" throughout. Use "workspace" in all customer-facing text, never "tenant".
-3. Search with `rg -i "organisation|cancelled|centre|log in|tenant" src --type tsx`.
+3. Search with `rg -i "organisation|cancelled|centre|log in|tenant" src -g '*.tsx'`. "tenant" matches many code identifiers: change only text a user can see.
 
-**Done when.** One formatter is used everywhere, a UK workspace shows `14/12/2026` and a US workspace shows `12/14/2026` on every screen, and the search above finds no user-facing inconsistencies.
+**Done when.** One formatter is used everywhere, a UK workspace shows `14/12/2026` and a US workspace shows `12/14/2026` on every screen, and the search above finds no inconsistencies in user-facing text.
 
 ### T14: Phone and tablet check (DES-02)
 
@@ -337,7 +358,10 @@ Keep the real PayPal path unchanged when `DEMO_MODE` is off.
 
 1. Install `@vercel/speed-insights` and add it to the root layout.
 2. Run Lighthouse (mobile and desktop) on the landing page, sign-in, Home, the ticket queue and the portal. Save the scores with the date in `docs/performance/lighthouse-<date>.md`. Aim for LCP ≤ 2.5 s, INP ≤ 200 ms and CLS ≤ 0.1.
-3. Re-run the k6 load test (`npm run test:load -- load`) against a preview deployment and save it in `docs/load-testing/k6-results-<date>.md`.
+3. Re-run the k6 load test and save it in `docs/load-testing/k6-results-<date>.md`. `scripts/load-test.sh` refuses any non-local Supabase URL by design, so either:
+   - run `LOAD_BUILD=1 npm run test:load -- load` on the local e2e stack (after T08), adding write requests to `load/servicedesk.js`, or
+   - add an explicit opt-in (for example `LOAD_TARGET=preview`) that accepts a preview URL and still refuses production, then run it against a preview deployment.
+     Say which one in the results file.
 4. Write `docs/case-study.md`, one page: problem, solution, architecture (link the diagram), the measured results above, and the security proof (266 isolation tests). Label it a reference build.
 
 **Done when.** Dated results are in `docs/`, and the case study cites them.
@@ -403,10 +427,53 @@ Update `docs/security/security-remediation-tracker.md`: about 13 items marked op
 
 ---
 
+## Tier 5: Engineering backlog for a technical reviewer
+
+These don't change what a client sees in the demo, but they close the remaining audit FAILs and the PARTIALs a reviewer is most likely to raise. Do them after Tier 2, in any order.
+
+### T23: Close the open security gaps (SEC-05, SEC-06, SEC-11, SEC-15)
+
+**Do.**
+
+1. Add `is_active_membership()` to the write policies on tickets, messages, tags, SLA and customers (`supabase/schemas/policies/09_tickets.sql` and neighbours), through a migration. Add an authz case that removes a member mid-session and checks their next write fails (tracker SEC-005, SEC-030).
+2. In `resendInvite` (`src/features/team/services/team.service.ts:838-860`), apply the same rank check as invite, so a Manager can't resend a Tenant Admin invite.
+3. Set `allowed_mime_types` on the `ticket-attachments` and `invoices` buckets (`supabase/schemas/storage/buckets.sql`).
+4. Write the console's plan, role and settings changes to the audit table instead of `console.info` (`platform-plans.actions.ts`, `platform-roles.actions.ts`, `platform-settings.actions.ts`).
+
+**Done when.** `npm run test:authz` passes with the new cases, and the four audit items move to PASS.
+
+### T24: Operations basics (OPS-01, OPS-02, OPS-07, DEP-06, DEP-07)
+
+**Do.**
+
+1. Add `src/app/api/health/route.ts`: a database ping returning 200 or 503, plus the deployed tag and commit (`VERCEL_GIT_COMMIT_SHA`). Point an uptime monitor at it (audit section 6, OPS-04).
+2. Create a request ID in `src/proxy.ts`, pass it to Edge Functions in a header, and include it in log lines.
+3. In `docs/deployment.md`, document the Supabase plan, backup schedule and point-in-time recovery, and record one dated restore into a scratch project.
+4. Turn on Vercel Spend Management, the Supabase spend cap and an Anthropic spend limit, and record them in `docs/deployment.md`.
+5. Add a teardown section to `docs/deployment.md`: the Vercel project, both Supabase projects, the GitHub environments, the PayPal webhook and the OAuth client.
+
+**Done when.** `/api/health` answers on the demo, and `docs/deployment.md` covers backups, spend limits and teardown.
+
+### T25: Code health (ARCH-03, ARCH-09, ARCH-11, TEST-06)
+
+**Do.**
+
+1. Add a migration with indexes on `attachments(ticket_id)`, `attachments(message_id)` and `memberships(user_id)`.
+2. Add `deno check supabase/functions/*/index.ts` to `.github/workflows/ci.yml`.
+3. Add `@vitest/coverage-v8` with thresholds on `src/features/billing/lib`, `src/lib` and `src/features/tickets/lib`, and table tests for the SLA business-hours and holiday maths (TEST-01).
+4. Add `docs/adr/` with 5–8 short decision records: RLS tenancy, the SLA engine in SQL, the email queue, PayPal, Supabase and the chatbot providers.
+
+**Done when.** CI type-checks the Edge Functions and enforces coverage, and the ADRs exist.
+
+---
+
 ## Definition of done for the whole plan
 
 Re-run the showcase audit (`/interloid-audit`). It should report:
 
 - the verdict **Ready**
 - no blockers
-- every item in this plan either PASS or recorded as an accepted decision
+- every audit item named in this plan either PASS or recorded as an accepted decision
+- no FAIL left anywhere in the audit
+
+**Last checked 2026-12-17: not met.** The verdict is still "Ready after fixes": blockers SEC-01 and WF-10 are open, and 10 FAILs remain. See [the re-check in the audit](showcase-audit.md#re-check-2026-12-17).

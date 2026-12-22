@@ -61,7 +61,7 @@ const TENANT_STATUS_LABELS: Record<TenantStatus, string> = {
   trialing: "In trial",
   past_due: "Past due",
   suspended: "Blocked",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 export function TenantStatusBadge({ status }: { status: TenantStatus }) {

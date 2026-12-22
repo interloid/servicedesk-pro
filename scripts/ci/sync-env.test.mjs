@@ -3,12 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  MANIFEST,
-  mergeDotenv,
-  planVercel,
-  resolveValues,
-} from "./sync-env.mjs";
+import { herokuConfigVars, MANIFEST, resolveValues } from "./sync-env.mjs";
 
 const REF = "abcdefghijklmnopqrst";
 
@@ -67,6 +62,35 @@ describe("resolveValues", () => {
     );
   });
 
+  it("allows a demo site in production when demo mode is on", () => {
+    const input = { ...complete(), deployEnv: "production" };
+    input.vars.DEMO_MODE = "true";
+    input.vars.DEMO_RESET_HOURS = "1";
+    input.vars.NEXT_PUBLIC_DEMO_LOGINS = "true";
+    input.vars.NEXT_PUBLIC_DEMO_PASSWORD = "demo";
+    const { values, errors } = resolveValues(input);
+    expect(errors).toEqual([]);
+    expect(values.get("DEMO_MODE")).toBe("true");
+  });
+
+  it("refuses demo sign-in values without demo mode", () => {
+    const input = { ...complete(), deployEnv: "production" };
+    input.vars.NEXT_PUBLIC_DEMO_LOGINS = "true";
+    input.vars.NEXT_PUBLIC_DEMO_PASSWORD = "demo";
+    expect(resolveValues(input).errors.join()).toContain(
+      'NEXT_PUBLIC_DEMO_LOGINS, NEXT_PUBLIC_DEMO_PASSWORD are set, which publishes the seeded passwords, but DEMO_MODE isn\'t "true"',
+    );
+    input.vars.DEMO_MODE = "false";
+    expect(resolveValues(input).errors).toHaveLength(1);
+  });
+
+  it("ignores empty demo values", () => {
+    const input = { ...complete(), deployEnv: "production" };
+    input.vars.DEMO_MODE = " ";
+    input.vars.NEXT_PUBLIC_DEMO_LOGINS = "";
+    expect(resolveValues(input).errors).toEqual([]);
+  });
+
   it("refuses an app pointed at another Supabase project", () => {
     const input = complete();
     input.vars.NEXT_PUBLIC_SUPABASE_URL =
@@ -103,130 +127,23 @@ describe("resolveValues", () => {
   });
 });
 
-describe("planVercel", () => {
-  const desired = new Map([
-    ["NEXT_PUBLIC_SITE_URL", "https://dev.example.com"],
-  ]);
-
-  it("creates a branch-scoped Preview variable for development", () => {
-    expect(planVercel([], desired, "development")).toEqual([
-      {
-        op: "create",
-        key: "NEXT_PUBLIC_SITE_URL",
-        value: "https://dev.example.com",
-        target: ["preview"],
-        gitBranch: "main",
-      },
-    ]);
-  });
-
-  it("updates the existing variable for the same scope", () => {
-    const existing = [
-      { id: "a", key: "NEXT_PUBLIC_SITE_URL", target: ["production"] },
-      { id: "b", key: "NEXT_PUBLIC_SITE_URL", target: ["preview"] },
-      {
-        id: "c",
-        key: "NEXT_PUBLIC_SITE_URL",
-        target: ["preview"],
-        gitBranch: "main",
-      },
-    ];
-    expect(planVercel(existing, desired, "development")).toEqual([
-      {
-        op: "update",
-        key: "NEXT_PUBLIC_SITE_URL",
-        id: "c",
-        value: "https://dev.example.com",
-      },
-    ]);
-    expect(planVercel(existing, desired, "production")[0]).toMatchObject({
-      op: "update",
-      id: "a",
+describe("herokuConfigVars", () => {
+  it("sets the app values and names the environment", () => {
+    const vars = herokuConfigVars(
+      new Map([["NEXT_PUBLIC_SITE_URL", "https://dev.example.com"]]),
+      "development",
+    );
+    expect(vars).toEqual({
+      NEXT_PUBLIC_SITE_URL: "https://dev.example.com",
+      NEXT_PUBLIC_APP_ENV: "development",
     });
   });
 
-  it("splits a variable shared across environments instead of overwriting it", () => {
-    const existing = [
-      {
-        id: "all",
-        key: "NEXT_PUBLIC_SITE_URL",
-        target: ["production", "preview", "development"],
-      },
-    ];
-    expect(planVercel(existing, desired, "production")).toEqual([
-      {
-        op: "untarget",
-        key: "NEXT_PUBLIC_SITE_URL",
-        id: "all",
-        target: ["preview", "development"],
-        original: ["production", "preview", "development"],
-      },
-      {
-        op: "create",
-        key: "NEXT_PUBLIC_SITE_URL",
-        value: "https://dev.example.com",
-        target: ["production"],
-        gitBranch: undefined,
-      },
-    ]);
-  });
-
-  it("uses unscoped Preview variables when the project has no Git connection", () => {
-    const existing = [
-      {
-        id: "main",
-        key: "NEXT_PUBLIC_SITE_URL",
-        target: ["preview"],
-        gitBranch: "main",
-      },
-      { id: "pr", key: "NEXT_PUBLIC_SITE_URL", target: ["preview"] },
-    ];
-    const options = { gitConnected: false };
-    expect(planVercel([], desired, "development", options)).toEqual([
-      {
-        op: "create",
-        key: "NEXT_PUBLIC_SITE_URL",
-        value: "https://dev.example.com",
-        target: ["preview"],
-        gitBranch: undefined,
-      },
-    ]);
-    expect(planVercel(existing, desired, "development", options)).toEqual([
-      {
-        op: "update",
-        key: "NEXT_PUBLIC_SITE_URL",
-        id: "pr",
-        value: "https://dev.example.com",
-      },
-    ]);
-  });
-
-  it("leaves unscoped Preview variables (pull-request previews) alone", () => {
-    const existing = [
-      { id: "pr", key: "NEXT_PUBLIC_SITE_URL", target: ["preview"] },
-    ];
-    const ops = planVercel(existing, desired, "development");
-    expect(ops.map((op) => op.op)).toEqual(["create"]);
-  });
-});
-
-describe("mergeDotenv", () => {
-  it("replaces pulled values and keeps the rest", () => {
-    const pulled = 'VERCEL="1"\nSUPABASE_SERVICE_ROLE_KEY=""\nOTHER="x"\n';
-    const out = mergeDotenv(
-      pulled,
-      new Map([
-        ["SUPABASE_SERVICE_ROLE_KEY", "key"],
-        ["NEXT_PUBLIC_SITE_NAME", 'The "Desk"'],
-      ]),
-    );
-    expect(out).toBe(
-      'VERCEL="1"\nOTHER="x"\nSUPABASE_SERVICE_ROLE_KEY="key"\nNEXT_PUBLIC_SITE_NAME=\'The "Desk"\'\n',
-    );
-  });
-
-  it("refuses a value it can't write safely", () => {
-    expect(() => mergeDotenv("", new Map([["A", "two\nlines"]]))).toThrow();
+  it("leaves out Edge Function secrets, and values empty in GitHub", () => {
+    const { values } = resolveValues(complete());
+    const vars = herokuConfigVars(values, "development");
+    expect(vars).not.toHaveProperty("SENTRY_DSN");
+    expect(vars).not.toHaveProperty("PAYPAL_CLIENT_SECRET");
   });
 });
 

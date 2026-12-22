@@ -84,3 +84,48 @@ jobs:
         uses: trufflesecurity/trufflehog@v3.99.7
         with:
           extra_args: --results=verified,unknown
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # The Supabase CLI from package-lock.json, the version the stack script
+      # is tested with locally.
+      - name: Put the npm CLIs on PATH
+        run: echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # A throwaway local Supabase stack in Docker: no hosted project or secret
+      # is involved.
+      - name: Start the e2e stack
+        run: npm run e2e:stack
+
+      # Screenshot tests are left out: they need an Argos token (see
+      # playwright.config.ts).
+      - name: Playwright
+        run: npm run test:e2e
+        env:
+          E2E_SKIP_VISUAL: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            .e2e/report
+            .e2e/results
+          retention-days: 7

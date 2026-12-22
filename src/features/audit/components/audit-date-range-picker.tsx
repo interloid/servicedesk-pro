@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import * as React from "react";
 import { ArrowRight, CalendarDays, Check } from "lucide-react";
 import { getDefaultClassNames, type DateRange } from "react-day-picker";
@@ -113,6 +114,7 @@ export function AuditDateRangePicker({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const dates = useDateFormat();
   const [draft, setDraft] = React.useState<DateRange | undefined>();
   const twoMonths = useTwoMonths();
 
@@ -144,12 +146,12 @@ export function AuditDateRangePicker({
             "h-10 justify-start gap-2 rounded-lg bg-card px-3.5 text-sm font-medium tabular-nums shadow-none hover:bg-slate-50 dark:hover:bg-muted",
             className,
           )}
-          aria-label={`Date range: ${formatAuditDay(from)} to ${formatAuditDay(to)}`}
+          aria-label={`Date range: ${formatAuditDay(from, dates)} to ${formatAuditDay(to, dates)}`}
         >
           <CalendarDays className="size-4 text-brand-700" aria-hidden />
-          <span>{formatAuditDay(from)}</span>
+          <span>{formatAuditDay(from, dates)}</span>
           <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{formatAuditDay(to)}</span>
+          <span>{formatAuditDay(to, dates)}</span>
         </Button>
       </PopoverTrigger>
 
@@ -194,7 +196,7 @@ export function AuditDateRangePicker({
             <div className="flex items-center gap-2 border-b border-border px-4 py-3">
               <RangeField
                 label="Start"
-                value={draftFrom ? formatAuditDay(draftFrom) : "—"}
+                value={draftFrom ? formatAuditDay(draftFrom, dates) : "—"}
               />
               <ArrowRight
                 className="size-4 shrink-0 text-muted-foreground"
@@ -202,7 +204,7 @@ export function AuditDateRangePicker({
               />
               <RangeField
                 label="End"
-                value={draftTo ? formatAuditDay(draftTo) : "—"}
+                value={draftTo ? formatAuditDay(draftTo, dates) : "—"}
               />
             </div>
 

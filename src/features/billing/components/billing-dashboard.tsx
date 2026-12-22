@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -103,6 +104,7 @@ export default function BillingDashboard({
   tenantSlug,
   initialData,
 }: BillingDashboardProps) {
+  const dates = useDateFormat();
   const router = useRouter();
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isUpdatePaymentOpen, setIsUpdatePaymentOpen] = useState(false);
@@ -192,15 +194,10 @@ export default function BillingDashboard({
   // until the grace period ends (reconcile-subscriptions downgrades then), so
   // it must read as a failure with that deadline -- never as a green "Active".
   const isPastDue = data.billingStatus === "past_due";
-  // Billing dates are UTC, as the renewal date is. A fixed zone also keeps
-  // the server render and the browser's in step (no hydration mismatch).
+  // In the workspace's locale and zone, like the renewal date the server
+  // formats; a fixed zone keeps the server render and the browser in step.
   const graceEndsLabel = data.paymentTrouble?.graceEndsAt
-    ? new Date(data.paymentTrouble.graceEndsAt).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      })
+    ? dates.date(data.paymentTrouble.graceEndsAt)
     : null;
 
   const planStatus: { label: string; tone: PillTone } =
@@ -213,12 +210,7 @@ export default function BillingDashboard({
           : { label: "Active", tone: "emerald" };
 
   const effectiveDateLabel = scheduledChange
-    ? new Date(scheduledChange.effectiveAt).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      })
+    ? dates.date(scheduledChange.effectiveAt)
     : "";
 
   // Cancelling books a downgrade to Free at period end, so the subscription is
@@ -243,8 +235,8 @@ export default function BillingDashboard({
     cancellationSource === "system"
       ? "This subscription ended because we couldn't collect payment, so it can't be reactivated."
       : cancellationSource === "paypal"
-        ? "You cancelled this subscription in PayPal, so it can't be reactivated here."
-        : "This subscription has already cancelled at PayPal, so it can't be reactivated.";
+        ? "You canceled this subscription in PayPal, so it can't be reactivated here."
+        : "This subscription has already canceled at PayPal, so it can't be reactivated.";
 
   const showScheduledChangeBanner =
     Boolean(scheduledChange) && !isPendingCancellation;

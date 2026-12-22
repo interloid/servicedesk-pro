@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import {
   Fragment,
   useState,
@@ -61,7 +62,19 @@ import {
   updateTicketDetailsAction,
   assignTicketToMeAction,
   markTicketOpenedAction,
+  setTicketTagsAction,
 } from "@/features/tickets/actions/tickets.actions";
+import {
+  AiActionButton,
+  AiSuggestionLabel,
+  AiSummaryPanel,
+  TicketAiTriageCard,
+  useTicketSummary,
+  type AiAssistState,
+} from "@/features/chatbot/agent-assist/components/ai-assist";
+import { suggestReplyAction } from "@/features/chatbot/agent-assist/agent-assist.actions";
+import type { AssistAllowance } from "@/features/chatbot/agent-assist/agent-assist.service";
+import type { StoredTriage } from "@/features/chatbot/agent-assist/triage.service";
 import { CharacterCount } from "@/components/shared/character-count";
 import { MentionText } from "@/components/shared/mention-text";
 import { serializeMention } from "@/lib/mentions";
@@ -93,7 +106,7 @@ import { Label } from "@/components/ui/label";
 import { IndeterminateProgress } from "@/components/ui/indeterminate-progress";
 import { BackLink } from "@/components/shared/back-link";
 import { TENANT_ROUTES, tenantPath } from "@/lib/tenancy";
-import { formatChatDay, formatChatTime, getInitials } from "@/lib/format";
+import { getInitials } from "@/lib/format";
 import { PersonAvatar } from "@/components/shared/person-avatar";
 import {
   TICKET_ATTACHMENT_ACCEPT,
@@ -152,6 +165,10 @@ interface TicketDetailViewProps {
   tenantTags?: TicketTag[];
   /** Days a resolved ticket waits before it is closed automatically. */
   autoCloseDays?: number;
+  /** AI assist on this plan: on, locked (upgrade note) or off (hidden). */
+  aiAssist?: AiAssistState;
+  /** The new ticket's stored triage suggestion, if one was made. */
+  aiTriage?: StoredTriage | null;
 }
 
 /** "Saving…" beside a field's label while that field's change is saving. */
@@ -311,7 +328,7 @@ function SideCard({
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  tenant_admin: "Tenant Admin",
+  tenant_admin: "Workspace Admin",
   manager: "Manager",
   agent: "Agent",
 };
@@ -355,6 +372,8 @@ export default function TicketDetailView({
   tags = [],
   tenantTags = [],
   autoCloseDays = 0,
+  aiAssist = "off",
+  aiTriage = null,
 }: TicketDetailViewProps) {
   const router = useRouter();
   // The first staff member to open the ticket. Nobody yet: this viewer is,
@@ -411,6 +430,7 @@ export default function TicketDetailView({
   // server can't know: they render once mounted (and the thread re-pins to
   // the bottom when they appear).
   const mounted = useMounted();
+  const dates = useDateFormat();
   useLayoutEffect(() => {
     const thread = threadRef.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
@@ -527,6 +547,11 @@ export default function TicketDetailView({
     replyInputRef.current?.focus();
   };
   const [replyText, setReplyText] = useState("");
+  // The composer holds an AI-suggested draft the agent hasn't cleared: it is
+  // labelled until they send it or empty the box. It is never sent for them.
+  const [aiDraft, setAiDraft] = useState<AssistAllowance | null | false>(false);
+  const [suggestingReply, startSuggestingReply] = useTransition();
+  const aiSummary = useTicketSummary(tenant, ticket.id);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -556,7 +581,7 @@ export default function TicketDetailView({
       ]
     : messages;
 
-  // Outside the policy's business hours the composer is locked.
+  // Outside the policy's business hours a notice says so; replies still go.
   const supportClosed = useSupportClosed(slaPolicy?.calendar);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionActive, setMentionActive] = useState(false);
@@ -663,6 +688,7 @@ export default function TicketDetailView({
     const value = e.target.value;
     const caret = e.target.selectionStart ?? value.length;
     setReplyText(value);
+    if (!value.trim()) setAiDraft(false);
     const beforeCaret = value.slice(0, caret);
     // Only an "@" at the start or after whitespace opens the picker, so an
     // email address (name@example.com) doesn't take over Enter.
@@ -683,8 +709,79 @@ export default function TicketDetailView({
     }
   };
 
+  // Fills the composer with a draft for the agent to edit; never sends.
+  const suggestReply = () =>
+    startSuggestingReply(async () => {
+      const res = await suggestReplyAction(tenant, ticket.id);
+      if (!res.ok) {
+        toast.error("Couldn't suggest a reply", { description: res.message });
+        return;
+      }
+      const previous = replyText;
+      setReplyType("public");
+      setReplyText(res.data);
+      setAiDraft(res.allowance);
+      replyInputRef.current?.focus();
+      if (previous.trim()) {
+        toast("Your draft was replaced by the AI suggestion", {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              setReplyText(previous);
+              setAiDraft(false);
+            },
+          },
+        });
+      }
+    });
+
+  // Accepting the triage suggestion: the same changes as picking the
+  // priority and tags by hand.
+  const acceptTriage = async (s: StoredTriage): Promise<boolean> => {
+    if (s.priority !== priority) {
+      const prev = priority;
+      setUpdatingField("priority");
+      try {
+        const res = await updateTicketDetailsAction({
+          ticketId: ticket.id,
+          tenantSlug: tenant,
+          priority: s.priority,
+        });
+        if (!res.success) {
+          toast.error("Couldn't change the priority", {
+            description: res.error,
+          });
+          return false;
+        }
+        setPriority(s.priority);
+        if ("slaEvents" in res && res.slaEvents)
+          replaceSlaEvents(res.slaEvents);
+        announcePriorityChange(
+          prev,
+          s.priority,
+          "priorityChange" in res ? res.priorityChange : undefined,
+        );
+      } finally {
+        setUpdatingField(null);
+      }
+    }
+    const names = [...new Set([...tags.map((t) => t.name), ...s.tags])];
+    if (names.length !== tags.length) {
+      const res = await setTicketTagsAction({
+        tenantSlug: tenant,
+        ticketId: ticket.id,
+        names,
+      });
+      if (!res.success) {
+        toast.error("Couldn't add the tags", { description: res.error });
+        return false;
+      }
+    }
+    router.refresh();
+    return true;
+  };
+
   const handleSendReply = () => {
-    if (supportClosed) return;
     if (!replyText.trim() && pendingFiles.length === 0) return;
     const tooLarge = attachmentsError(pendingFiles);
     if (tooLarge) {
@@ -745,6 +842,7 @@ export default function TicketDetailView({
               description: res.warning,
             });
           setReplyText("");
+          setAiDraft(false);
           setPendingFiles([]);
           setMentionQuery(null);
           setMentionActive(false);
@@ -853,7 +951,7 @@ export default function TicketDetailView({
       replyText.trim() || pendingFiles.length > 0
         ? replyInputRef.current?.focus()
         : startComposing("public"),
-    !isClosed && !supportClosed,
+    !isClosed,
   );
 
   const savePriority = (val: TicketPriority) => {
@@ -1095,11 +1193,29 @@ export default function TicketDetailView({
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600 tabular-nums dark:bg-muted dark:text-muted-foreground">
                 {threadMessages.length}
               </span>
-              <span className="ml-auto hidden items-center gap-1.5 text-xs text-slate-400 sm:flex">
+              <span className="ml-auto hidden items-center gap-1.5 text-xs text-slate-400 xl:flex">
                 <Lock className="size-3" aria-hidden />
                 Internal notes are visible to your team only
               </span>
+              <AiActionButton
+                state={aiAssist}
+                pending={aiSummary.pending}
+                onClick={aiSummary.summarize}
+                className="ml-auto -my-1 xl:ml-2"
+              >
+                Summarize
+              </AiActionButton>
             </div>
+
+            {aiSummary.summary && (
+              <AiSummaryPanel
+                lines={aiSummary.summary.lines}
+                allowance={aiSummary.summary.allowance}
+                pending={aiSummary.pending}
+                onRefresh={aiSummary.summarize}
+                onClose={aiSummary.close}
+              />
+            )}
 
             {/* The only part of the card that scrolls. */}
             <div
@@ -1123,10 +1239,10 @@ export default function TicketDetailView({
                 const authorName =
                   msg.author_name ||
                   (isCustomer ? ticket.requester_name || "Customer" : "Agent");
-                const day = mounted ? formatChatDay(msg.created_at) : "";
+                const day = mounted ? dates.chatDay(msg.created_at) : "";
                 const prev = threadMessages[i - 1];
                 const newDay =
-                  mounted && (!prev || formatChatDay(prev.created_at) !== day);
+                  mounted && (!prev || dates.chatDay(prev.created_at) !== day);
 
                 // A chat seen by whoever is looking: your own messages on the
                 // right without a name, everyone else's (the customer and
@@ -1178,7 +1294,7 @@ export default function TicketDetailView({
                           </span>
                         )}
                         <span className="tabular-nums">
-                          {mounted ? formatChatTime(msg.created_at) : "\u00a0"}
+                          {mounted ? dates.time(msg.created_at) : "\u00a0"}
                         </span>
                         {isInternal && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
@@ -1261,7 +1377,6 @@ export default function TicketDetailView({
                       variant="ghost"
                       aria-pressed={replyType === "public"}
                       onClick={() => setReplyType("public")}
-                      disabled={!!supportClosed}
                       className={cn(
                         "h-8 gap-1.5 rounded-md px-3 text-xs font-semibold transition-all",
                         replyType === "public"
@@ -1277,7 +1392,6 @@ export default function TicketDetailView({
                       variant="ghost"
                       aria-pressed={replyType === "internal"}
                       onClick={() => setReplyType("internal")}
-                      disabled={!!supportClosed}
                       className={cn(
                         "h-8 gap-1.5 rounded-md px-3 text-xs font-semibold transition-all",
                         replyType === "internal"
@@ -1289,6 +1403,14 @@ export default function TicketDetailView({
                       Internal note
                     </Button>
                   </div>
+                  <AiActionButton
+                    state={aiAssist}
+                    pending={suggestingReply}
+                    onClick={suggestReply}
+                    className="sm:ml-auto"
+                  >
+                    Suggest reply
+                  </AiActionButton>
                   <span className="hidden items-center gap-1.5 text-xs text-slate-400 sm:inline-flex">
                     {replyType === "internal" ? (
                       <>
@@ -1304,6 +1426,15 @@ export default function TicketDetailView({
                   </span>
                 </div>
 
+                {aiDraft !== false && replyText.trim() && (
+                  <p
+                    role="status"
+                    className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-violet-50 px-3 py-1.5 text-[11px] text-slate-600 dark:bg-violet-950/30 dark:text-slate-300"
+                  >
+                    <AiSuggestionLabel allowance={aiDraft} />
+                    Review and edit it. Nothing is sent until you press Send.
+                  </p>
+                )}
                 {/* One box, as a chat app's: the files going with the message
                     sit above the text, the paperclip beside it. */}
                 <div
@@ -1351,13 +1482,10 @@ export default function TicketDetailView({
                       onKeyDown={handleReplyKeyDown}
                       onPaste={handleReplyPaste}
                       maxLength={TICKET_REPLY_MAX}
-                      disabled={!!supportClosed}
                       placeholder={
-                        supportClosed
-                          ? "Replies are disabled while support is closed."
-                          : replyType === "internal"
-                            ? "Visible to your team only - context, root cause, next steps."
-                            : `Write a reply to ${ticket.requester_name || "John Doe"}...`
+                        replyType === "internal"
+                          ? "Visible to your team only - context, root cause, next steps."
+                          : `Write a reply to ${ticket.requester_name || "John Doe"}...`
                       }
                       className="block max-h-40 min-h-16 w-full flex-1 resize-none overflow-y-auto rounded-lg border-0 bg-transparent px-3 py-2 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:outline-none focus:ring-0 focus-visible:ring-0 disabled:cursor-not-allowed sm:text-sm"
                     />
@@ -1374,7 +1502,6 @@ export default function TicketDetailView({
                       variant="ghost"
                       size="icon"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={!!supportClosed}
                       aria-label="Attach files"
                       title="Attach files"
                       className="mb-1.5 size-8 shrink-0 text-slate-500 hover:text-slate-800"
@@ -1461,7 +1588,6 @@ export default function TicketDetailView({
                     onClick={handleSendReply}
                     disabled={
                       isReplying ||
-                      !!supportClosed ||
                       (!replyText.trim() && pendingFiles.length === 0)
                     }
                     className={cn(
@@ -1494,6 +1620,17 @@ export default function TicketDetailView({
               and only the attachments scroll. On a screen too short for even
               that the column scrolls -- never the page. */}
           <div className="flex flex-col gap-4 lg:-mr-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <TicketAiTriageCard
+              state={aiAssist}
+              tenant={tenant}
+              ticketId={ticket.id}
+              isNew={ticket.status === "new"}
+              initial={aiTriage}
+              currentPriority={priority}
+              currentTags={tags.map((t) => t.name)}
+              applying={isUpdatingTicket}
+              onAccept={acceptTriage}
+            />
             <SideCard icon={UserRound} title="Customer" className="shrink-0">
               <div className="flex items-center gap-3">
                 <PersonAvatar

@@ -1,4 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  formatWorkspaceDate,
+  workspaceDates,
+} from "../_shared/workspace-dates.ts";
 import { createPayPalTokenProvider } from "../_shared/paypal-auth.ts";
 import { isServiceRole } from "../_shared/service-role.ts";
 import { sendBillingNotice } from "../_shared/billing-notices.ts";
@@ -101,7 +105,10 @@ type RenewalRow = {
   renewal_reminder_sent_for: string | null;
   plan: RenewalPlan | RenewalPlan[];
   next_plan: RenewalPlan | RenewalPlan[];
+  tenant: RenewalTenant | RenewalTenant[] | null;
 };
+
+type RenewalTenant = { locale: string | null; time_zone: string | null };
 
 const one = (p: RenewalPlan | RenewalPlan[]): RenewalPlan =>
   Array.isArray(p) ? (p[0] ?? null) : p;
@@ -123,6 +130,7 @@ async function sendRenewalReminders(): Promise<number> {
     .from("subscriptions")
     .select(
       "id, tenant_id, current_period_end, next_plan_id, renewal_reminder_sent_for, " +
+        "tenant:tenants!subscriptions_tenant_id_fkey(locale, time_zone), " +
         "plan:plans!subscriptions_plan_id_fkey(name, billing_interval, price_amount), " +
         "next_plan:plans!subscriptions_next_plan_id_fkey(name, billing_interval, price_amount)",
     )
@@ -163,12 +171,13 @@ async function sendRenewalReminders(): Promise<number> {
 
     if (claimError || !claimed || claimed.length === 0) continue;
 
-    const date = new Date(row.current_period_end).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    });
+    // In the workspace's locale and zone, as the billing page shows it.
+    const tenant = Array.isArray(row.tenant) ? row.tenant[0] : row.tenant;
+    const date = formatWorkspaceDate(
+      row.current_period_end,
+      workspaceDates(tenant ?? null),
+      "long",
+    );
 
     try {
       const result = await sendBillingNotice(admin, {

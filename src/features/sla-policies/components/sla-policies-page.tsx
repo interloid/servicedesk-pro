@@ -1,4 +1,5 @@
 "use client";
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import React from "react";
 import {
   CalendarDays,
@@ -216,6 +217,7 @@ export const SlaPoliciesPage: React.FC<SlaPoliciesPageProps> = ({
 };
 
 function PolicyRow({ tenant, policy }: { tenant: string; policy: SlaPolicy }) {
+  const dates = useDateFormat();
   const href = `/${tenant}/sla/${policy.id}`;
 
   const urgent = policy.targets.find((t) => t.priority_scope === "urgent");
@@ -359,7 +361,7 @@ function PolicyRow({ tenant, policy }: { tenant: string; policy: SlaPolicy }) {
 
       <TableCell className="px-4 py-3.5 align-middle">
         <p className="whitespace-nowrap text-slate-900">
-          {formatUpdatedDate(policy.updated_at)}
+          {formatUpdatedDate(policy.updated_at, dates)}
         </p>
 
         {policy.updated_by_name && (

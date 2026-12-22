@@ -7,6 +7,9 @@ import {
   getTenantIdBySlug,
 } from "@/features/tenancy/services/tenant-resolver";
 import { userErrorMessage } from "@/lib/user-error";
+import { isDemoMode } from "@/lib/demo-mode";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isUuid } from "@/lib/uuid";
 
 function formatFeatureLabel(key: string): string {
   let label = key.replace(/_/g, " ");
@@ -175,7 +178,7 @@ export async function changeTenantPlan(
     const tenantId = await getTenantIdBySlug(tenantSlug);
 
     if (!tenantId) {
-      return { success: false, error: "Tenant not found" };
+      return { success: false, error: "Workspace not found" };
     }
 
     const canManage = await canManageTenantBilling(user.id, tenantId);
@@ -183,9 +186,18 @@ export async function changeTenantPlan(
     if (!canManage) {
       return {
         success: false,
-        error:
-          "Forbidden: you do not have billing permissions for this tenant.",
+        error: "You don't have billing permissions for this workspace.",
       };
+    }
+
+    // A demo site takes no payment: the plan changes at once and the buyer
+    // is sent straight to the success page, as if PayPal had approved it.
+    if (isDemoMode()) {
+      return await applyDemoPlanChange(
+        tenantSlug,
+        tenantId,
+        newPlanId ?? newPlanCode,
+      );
     }
 
     const { data, error } = await supabase.functions.invoke("subscription", {
@@ -247,6 +259,114 @@ export async function changeTenantPlan(
 }
 
 /**
+ * The demo's stand-in for checkout (DEMO_MODE=true): writes the plan through
+ * apply_subscription_plan, the same call a real activation ends with, so
+ * subscriptions and tenants change together. Applied now in either direction,
+ * with a fresh period from today (none on a free plan), and the PayPal
+ * agreement id cleared, since there is none behind it. The seeded data is
+ * rebuilt on the demo reset schedule, which puts the plan back.
+ */
+async function applyDemoPlanChange(
+  tenantSlug: string,
+  tenantId: string,
+  planRef: string,
+): Promise<PlanChangeResult> {
+  const admin = createSupabaseAdminClient();
+
+  const { data: plan, error: planError } = await admin
+    .from("plans")
+    .select("id, name, price_amount, billing_interval, seat_limit, is_active")
+    .eq(isUuid(planRef) ? "id" : "code", planRef)
+    .maybeSingle();
+
+  if (planError) {
+    console.error("[billing] demo plan lookup failed:", planError.message);
+    return { success: false, error: "We couldn't change the plan right now." };
+  }
+
+  if (!plan || !plan.is_active) {
+    return { success: false, error: "That plan isn't available." };
+  }
+
+  const { data: current } = await admin
+    .from("subscriptions")
+    .select("plan_id")
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+
+  if (current?.plan_id === plan.id) {
+    return { success: false, error: `You're already on ${plan.name}.` };
+  }
+
+  const free = Number(plan.price_amount) === 0;
+  const start = new Date();
+  const end = new Date(start);
+  if (plan.billing_interval === "year") end.setFullYear(end.getFullYear() + 1);
+  else end.setMonth(end.getMonth() + 1);
+
+  const { data: applied, error } = await admin.rpc("apply_subscription_plan", {
+    p_tenant_id: tenantId,
+    p_plan_id: plan.id,
+    p_status: "active",
+    p_seats: plan.seat_limit,
+    p_current_period_start: start.toISOString(),
+    p_current_period_end: free ? undefined : end.toISOString(),
+    p_clear_period_end: free,
+    p_clear_paypal_subscription_id: true,
+  });
+
+  if (error || !applied) {
+    console.error(
+      "[billing] demo plan change failed:",
+      error?.message ?? "no subscription row",
+    );
+    return { success: false, error: "We couldn't change the plan right now." };
+  }
+
+  return {
+    success: true,
+    approvalUrl: `/${encodeURIComponent(tenantSlug)}/payment/success?demo=1`,
+  };
+}
+
+/**
+ * What the success page shows after a demo plan change: the plan the
+ * workspace is on now. Refuses outside demo mode, so the page can't be made
+ * to claim a payment on a real site.
+ */
+export async function getDemoPlanChangeResult(
+  tenantSlug: string,
+): Promise<{ success: boolean; planName?: string; error?: string }> {
+  if (!isDemoMode()) {
+    return { success: false, error: "Could not verify your payment." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const tenantId = await getTenantIdBySlug(tenantSlug);
+
+  if (
+    !user ||
+    !tenantId ||
+    !(await canManageTenantBilling(user.id, tenantId))
+  ) {
+    return { success: false, error: "Could not verify your payment." };
+  }
+
+  const { data } = await createSupabaseAdminClient()
+    .from("tenants")
+    .select("plans!tenants_plan_id_fkey(name)")
+    .eq("id", tenantId)
+    .maybeSingle();
+
+  const planName = (data?.plans as { name?: string } | null)?.name;
+
+  return { success: true, planName: planName ?? "your new plan" };
+}
+
+/**
  * What /payment/cancel passes: the ids PayPal appended to the cancel URL. With
  * `checkoutOnly`, only the pending checkout those ids identify is dropped and
  * a scheduled cancellation or downgrade is never touched.
@@ -284,7 +404,7 @@ export async function abortPlanSwitch(
     const tenantId = await getTenantIdBySlug(tenantSlug);
 
     if (!tenantId) {
-      return { success: false, error: "Tenant not found" };
+      return { success: false, error: "Workspace not found" };
     }
 
     const canManage = await canManageTenantBilling(user.id, tenantId);
@@ -292,8 +412,7 @@ export async function abortPlanSwitch(
     if (!canManage) {
       return {
         success: false,
-        error:
-          "Forbidden: you do not have billing permissions for this tenant.",
+        error: "You don't have billing permissions for this workspace.",
       };
     }
 
@@ -653,7 +772,7 @@ export async function cancelSubscription(
   const tenantId = await getTenantIdBySlug(tenantSlug);
 
   if (!tenantId) {
-    return { success: false, error: "Tenant not found" };
+    return { success: false, error: "Workspace not found" };
   }
 
   const canManage = await canManageTenantBilling(user.id, tenantId);
@@ -661,7 +780,7 @@ export async function cancelSubscription(
   if (!canManage) {
     return {
       success: false,
-      error: "Forbidden: you do not have billing permissions for this tenant.",
+      error: "You don't have billing permissions for this workspace.",
     };
   }
 

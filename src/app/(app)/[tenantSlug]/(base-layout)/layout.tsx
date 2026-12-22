@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { DemoFrame } from "@/components/shared/demo-banner";
+import { DateFormatProvider } from "@/components/shared/date-format-provider";
 import { AppFooter } from "@/components/shared/layout/app-footer";
 import { AppHeader } from "@/components/shared/layout/app-header";
 import { AppSidebar } from "@/components/shared/layout/app-sidebar";
@@ -70,36 +72,40 @@ export default async function DashboardLayout({
   }
 
   return (
-    <SidebarProvider className="w-full">
-      <TooltipProvider delayDuration={0}>
-        <NotificationsProvider userId={identity.user.id}>
-          <RoleRouteGuard role={identity.user.role} />
-          <TokenRoleSync
-            stale={identity.user.tokenRoleStale}
-            role={identity.user.role}
-          />
-          <GlobalShortcuts role={identity.user.role} />
-          <div className="relative flex h-screen w-full overflow-hidden bg-background text-xs text-slate-800 font-sans antialiased">
-            <AppSidebar identity={identity} />
+    <DemoFrame>
+      <DateFormatProvider settings={identity.org.dateSettings}>
+        <SidebarProvider className="w-full min-h-[calc(100svh-var(--demo-bar-h,0px))]">
+          <TooltipProvider delayDuration={0}>
+            <NotificationsProvider userId={identity.user.id}>
+              <RoleRouteGuard role={identity.user.role} />
+              <TokenRoleSync
+                stale={identity.user.tokenRoleStale}
+                role={identity.user.role}
+              />
+              <GlobalShortcuts role={identity.user.role} />
+              <div className="relative flex h-[calc(100dvh-var(--demo-bar-h,0px))] w-full overflow-hidden bg-background text-xs text-slate-800 font-sans antialiased">
+                <AppSidebar identity={identity} />
 
-            <div className="flex flex-1 flex-col min-w-0 h-full w-full">
-              {identity.user.impersonatedBy && (
-                <ImpersonationBanner
-                  operator={identity.user.impersonatedBy}
-                  userName={identity.user.name}
-                />
-              )}
-              <AppHeader identity={identity} />
+                <div className="flex flex-1 flex-col min-w-0 h-full w-full">
+                  {identity.user.impersonatedBy && (
+                    <ImpersonationBanner
+                      operator={identity.user.impersonatedBy}
+                      userName={identity.user.name}
+                    />
+                  )}
+                  <AppHeader identity={identity} />
 
-              <main className="w-full flex-1 overflow-y-auto p-0">
-                {children}
-              </main>
+                  <main className="w-full flex-1 overflow-y-auto p-0">
+                    {children}
+                  </main>
 
-              <AppFooter identity={identity} />
-            </div>
-          </div>
-        </NotificationsProvider>
-      </TooltipProvider>
-    </SidebarProvider>
+                  <AppFooter identity={identity} />
+                </div>
+              </div>
+            </NotificationsProvider>
+          </TooltipProvider>
+        </SidebarProvider>
+      </DateFormatProvider>
+    </DemoFrame>
   );
 }

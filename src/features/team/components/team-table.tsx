@@ -1,5 +1,6 @@
 "use client";
 
+import { useDateFormat } from "@/components/shared/date-format-provider";
 import * as React from "react";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -134,7 +135,7 @@ function displayName(member: TeamMember): string {
 }
 
 function displayRole(member: TeamMember): string {
-  return member.isPrimary && member.role === "Tenant Admin"
+  return member.isPrimary && member.role === "Workspace Admin"
     ? `Primary ${member.roleName}`
     : member.roleName;
 }
@@ -156,6 +157,7 @@ export function TeamTable({
   now,
 }: TeamTableProps) {
   const [isPending, startTransition] = useTransition();
+  const dates = useDateFormat();
   const [pendingId, setPendingId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<TeamStatus | "All">(
@@ -356,7 +358,7 @@ export function TeamTable({
 
     if (
       callerIsPrimary &&
-      member.role === "Tenant Admin" &&
+      member.role === "Workspace Admin" &&
       member.status === "Active" &&
       canEdit(member)
     ) {
@@ -521,7 +523,7 @@ export function TeamTable({
   };
 
   const renderJoined = (member: TeamMember) => {
-    const joined = formatAbsoluteDate(member.joinedAt);
+    const joined = formatAbsoluteDate(member.joinedAt, dates);
 
     if (!joined) {
       // An invite that has not been accepted has no join date yet. The owner
@@ -583,7 +585,10 @@ export function TeamTable({
     }
 
     if (member.isPrimary) {
-      return renderLockedActions(member, "Tenant owner cannot be updated.");
+      return renderLockedActions(
+        member,
+        "The workspace owner can't be changed.",
+      );
     }
 
     const rowActions = buildRowActions(member);

@@ -130,7 +130,7 @@ export function PortalWelcomeWizard({
               />
               <FeatureCard
                 icon={<BookOpen className="size-5" aria-hidden />}
-                title="Browse help centre"
+                title="Browse help center"
                 body="Find guides, setup help and answers to common questions."
               />
             </div>
@@ -186,7 +186,7 @@ export function PortalWelcomeWizard({
                 }
                 disabled={isFinishing}
                 icon={<BookOpen className="size-5" aria-hidden />}
-                title="Browse the help centre"
+                title="Browse the help center"
                 body="Setup guides, SSO troubleshooting, and billing answers."
               />
             </div>
