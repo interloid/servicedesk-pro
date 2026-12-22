@@ -450,8 +450,8 @@ export function EmailChannelSettings({ data }: { data: EmailChannelPageData }) {
                   </div>
                   <p className="text-xs text-slate-500">
                     Mail to this address (To, Cc or Bcc) becomes a ticket. It
-                    lands in {channel.connectedEmail}, but mail sent straight
-                    to that address stays personal. The address can&apos;t be
+                    lands in {channel.connectedEmail}, but mail sent straight to
+                    that address stays personal. The address can&apos;t be
                     changed here.
                   </p>
                 </div>
