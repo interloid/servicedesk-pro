@@ -15,6 +15,7 @@ import {
   canManageTenantBilling,
   getTenantIdBySlug,
 } from "@/features/tenancy/services/tenant-resolver";
+import { DEMO_DISABLED_MESSAGE, isDemoMode } from "@/lib/demo-mode";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { userErrorMessage } from "@/lib/user-error";
 
@@ -197,6 +198,11 @@ export async function updatePaymentMethodAction(tenantSlug: string): Promise<{
         error:
           "You don't have permission to manage billing for this workspace.",
       };
+    }
+
+    // A demo workspace has no real PayPal agreement behind it.
+    if (isDemoMode()) {
+      return { success: false, error: DEMO_DISABLED_MESSAGE };
     }
 
     const { data, error } = await supabase.functions.invoke(

@@ -4,6 +4,7 @@ import { AuthShowcase } from "@/features/auth/components/auth-showcase";
 import { AUTH_COLUMN_CLASS } from "@/features/auth/components/auth-styles";
 import { loginErrorMessage } from "@/features/auth/login-errors";
 import { LoginForm } from "@/features/auth/components/login-form";
+import { getDemoCredentials } from "@/features/auth/demo-credentials";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -32,7 +33,11 @@ export default async function LoginPage(props: PageProps) {
       showcase={<AuthShowcase variant="signin" />}
       contentClassName={AUTH_COLUMN_CLASS}
     >
-      <LoginForm initialError={initialError} next={next} />
+      <LoginForm
+        initialError={initialError}
+        next={next}
+        demoCredentials={getDemoCredentials()}
+      />
     </AuthSplitShell>
   );
 }

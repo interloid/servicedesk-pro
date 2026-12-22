@@ -51,7 +51,11 @@ import { GoogleIcon } from "@/features/auth/components/google-icon";
 import { useGoogleLogin, useLogin } from "@/features/auth/hooks/use-auth";
 import { loginSchema, type LoginValues } from "@/features/auth/schemas/login";
 import type { AuthFailureCode } from "@/features/auth/types";
-import { DEMO_ACCOUNTS, type DemoAccount } from "@/features/auth/demo-accounts";
+import {
+  buildDemoAccounts,
+  type DemoAccount,
+  type DemoCredentials,
+} from "@/features/auth/demo-accounts";
 import { PasswordInput } from "@/components/ui/password-input";
 import { APP_ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -260,20 +264,23 @@ function BreakAtAt({ value }: { value: string }) {
  * role. A tile fills the form above and submits it, so sign-in, errors and
  * redirects are the normal path. The raw credentials stay behind "View
  * sign-in details" (password masked) for anyone who wants to type them.
- * Rendered only in demo mode, with only the roles whose credentials are set.
+ * Rendered only when NEXT_PUBLIC_DEMO_LOGINS=true, with only the roles whose
+ * credentials are set.
  */
 function DemoSection({
+  accounts,
   busy,
   pendingEmail,
   onPick,
 }: {
+  accounts: DemoAccount[];
   busy: boolean;
   pendingEmail: string | null;
   onPick: (account: DemoAccount) => void;
 }) {
   const [showDetails, setShowDetails] = useState(false);
-  const mainPassword = DEMO_ACCOUNTS[0]?.password ?? "";
-  const ownPasswords = DEMO_ACCOUNTS.filter(
+  const mainPassword = accounts[0]?.password ?? "";
+  const ownPasswords = accounts.filter(
     (item) => item.password !== mainPassword,
   );
 
@@ -297,12 +304,11 @@ function DemoSection({
           flash every card on the way. */}
       <TooltipProvider delayDuration={250}>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {DEMO_ACCOUNTS.map((account, index) => {
+          {accounts.map((account, index) => {
             const Icon = account.icon;
             const pending = pendingEmail === account.email;
             const lastOdd =
-              index === DEMO_ACCOUNTS.length - 1 &&
-              DEMO_ACCOUNTS.length % 2 === 1;
+              index === accounts.length - 1 && accounts.length % 2 === 1;
             return (
               <li
                 key={account.email}
@@ -380,7 +386,7 @@ function DemoSection({
             id="demo-credentials"
             className="divide-y divide-slate-100! rounded-[10px] border border-slate-200! bg-card"
           >
-            {DEMO_ACCOUNTS.map((account) => (
+            {accounts.map((account) => (
               <CredentialRow
                 key={account.email}
                 label={account.role}
@@ -406,10 +412,14 @@ function DemoSection({
 export function LoginForm({
   initialError,
   next,
+  demoCredentials = null,
 }: {
   initialError?: string;
   next?: string;
+  /** Set when NEXT_PUBLIC_DEMO_LOGINS=true (getDemoCredentials); null hides the demo tiles. */
+  demoCredentials?: DemoCredentials | null;
 }) {
+  const demoAccounts = buildDemoAccounts(demoCredentials);
   const { login, isPending } = useLogin({ next });
   const { signInWithGoogle, isPending: isGooglePending } = useGoogleLogin({
     next,
@@ -591,8 +601,9 @@ export function LoginForm({
           </Button>
         </div>
 
-        {DEMO_ACCOUNTS.length > 0 && (
+        {demoAccounts.length > 0 && (
           <DemoSection
+            accounts={demoAccounts}
             busy={busy}
             pendingEmail={isPending ? demoEmail : null}
             onPick={onDemoPick}
