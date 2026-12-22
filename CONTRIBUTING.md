@@ -26,7 +26,7 @@ Check `.env.local` before you run seed scripts or write data. If it holds hosted
 
 ## Workflow
 
-The project is trunk-based. `main` is always deployable, and every merge to it deploys to the development environment.
+The project is trunk-based. `main` is always deployable, and every merge to it deploys straight to production.
 
 1. Branch from `main` with a short, descriptive name: `feat/…`, `fix/…`, `docs/…`, `test/…`, `chore/…` or `perf/…`.
 2. Keep each pull request to one change. Split unrelated work into separate pull requests.

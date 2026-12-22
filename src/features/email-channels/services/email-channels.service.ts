@@ -24,6 +24,7 @@ import {
   addressBase,
   isValidEmail,
   normalizeEmail,
+  supportAlias,
 } from "../../../../supabase/functions/_shared/email/address.ts";
 import {
   GmailApi,
@@ -511,7 +512,7 @@ export async function completeGmailConnect(params: {
         tenant_id: admin.tenantId,
         provider: PROVIDER,
         connected_email: mailbox,
-        receiving_email: mailbox,
+        receiving_email: supportAlias(mailbox),
         ...encrypted,
         status: "connecting",
         connected_by: admin.userId,

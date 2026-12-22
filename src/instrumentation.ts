@@ -2,7 +2,7 @@ import type { Instrumentation } from "next";
 
 import { SENTRY_DATA_COLLECTION } from "@/config/sentry";
 
-// Tracing costs server CPU, which Vercel limits per month. Errors are always
+// Tracing costs server CPU and Sentry quota. Errors are always
 // reported, whatever this is.
 const TRACES_SAMPLE_RATE = 0.01;
 
@@ -13,7 +13,7 @@ export async function register() {
     const Sentry = await import("@sentry/nextjs");
     Sentry.init({
       dsn: process.env.SENTRY_DSN,
-      environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
+      environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
       tracesSampleRate: TRACES_SAMPLE_RATE,
       dataCollection: SENTRY_DATA_COLLECTION,
     });
@@ -23,7 +23,7 @@ export async function register() {
     const Sentry = await import("@sentry/nextjs");
     Sentry.init({
       dsn: process.env.SENTRY_DSN,
-      environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
+      environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
       tracesSampleRate: TRACES_SAMPLE_RATE,
       dataCollection: SENTRY_DATA_COLLECTION,
     });

@@ -8,26 +8,25 @@
  *
  *   node scripts/ci/sync-env.mjs check     every required value is there
  *   node scripts/ci/sync-env.mjs supabase  Edge Function secrets, via the CLI
- *   node scripts/ci/sync-env.mjs vercel    app variables, via the Vercel API
- *   node scripts/ci/sync-env.mjs build-env app variables into the file
- *                                          `vercel build` reads, after `vercel pull`
- *                                          (Vercel never returns sensitive values)
+ *   node scripts/ci/sync-env.mjs heroku    app config vars, via the Heroku API
  *
  * Inputs (environment): SECRETS_JSON and VARS_JSON (toJSON of the contexts),
  * DEPLOY_ENV (development | production), APP_ONLY, SUPABASE_PROJECT_REF,
- * VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
+ * HEROKU_API_KEY, HEROKU_APP_NAME.
  *
  * Values never reach the log. A value that's empty in GitHub is left as it is
  * where it's used, so optional settings can be adopted one at a time.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { appPath, heroku } from "./heroku-api.mjs";
+
 /**
- * Every deployed setting. `to`: "app" (Vercel) or "functions" (Supabase Edge
+ * Every deployed setting. `to`: "app" (Heroku config vars) or "functions" (Supabase Edge
  * Function secrets). `secret`: must be a GitHub secret, never a variable,
  * because variables are printed in logs. `required`: the deploy stops without it.
  */
@@ -162,25 +161,16 @@ export function resolveValues({ secrets, vars, deployEnv, appOnly }) {
     );
   }
 
-  // Production never ships demo sign-ins, demo mode or demo resets: the demo
-  // values put seeded passwords, the platform admin's included, in the browser
-  // bundle, and a reset deletes workspaces.
-  if (deployEnv === "production") {
-    const demo = [
-      ...new Set(
-        [...Object.keys(secrets), ...Object.keys(vars)].filter(
-          (name) =>
-            (name.startsWith("DEMO_") ||
-              name.startsWith("NEXT_PUBLIC_DEMO_")) &&
-            `${secrets[name] || vars[name] || ""}`.trim(),
-        ),
-      ),
-    ].sort();
-    if (demo.length > 0) {
-      errors.push(
-        `Demo settings are set in production: ${demo.join(", ")}. Delete them from the 'production' GitHub environment.`,
-      );
-    }
+  // Demo sign-in buttons put the seeded passwords, the platform admin's
+  // included, in the browser bundle. A site that shows them must run in demo
+  // mode, which refuses console changes and password changes on those accounts.
+  const demoLogins = [...values.keys()].filter((name) =>
+    name.startsWith("NEXT_PUBLIC_DEMO_"),
+  );
+  if (demoLogins.length > 0 && values.get("DEMO_MODE") !== "true") {
+    errors.push(
+      `${demoLogins.join(", ")} ${demoLogins.length === 1 ? "is" : "are"} set, which publishes the seeded passwords, but DEMO_MODE isn't "true". Set DEMO_MODE=true, or delete the demo sign-in values.`,
+    );
   }
 
   // Development never moves real money.
@@ -197,70 +187,18 @@ export function resolveValues({ secrets, vars, deployEnv, appOnly }) {
 }
 
 /**
- * Sets `values` in the text of a dotenv file, replacing lines for the same
- * names and keeping the rest. Values are double-quoted (single-quoted if they
- * contain a double quote), the forms the dotenv parser reads back verbatim.
+ * The Heroku config vars for one environment: the app values (never the
+ * Edge Function ones), plus
+ * NEXT_PUBLIC_APP_ENV naming the environment (Heroku runs every app with
+ * NODE_ENV=production, so Sentry needs this to tell development from
+ * production). Values only: a name that's empty in GitHub is left out, so it
+ * stays as it is on Heroku.
  */
-export function mergeDotenv(text, values) {
-  const kept = text.split("\n").filter((line) => {
-    const name = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
-    return line.trim() !== "" && !(name && values.has(name[1]));
-  });
-  const lines = [...values].map(([name, value]) => {
-    if (value.includes("\n") || (value.includes('"') && value.includes("'"))) {
-      throw new Error(`${name} can't be written to a dotenv file as it is.`);
-    }
-    return value.includes('"') ? `${name}='${value}'` : `${name}="${value}"`;
-  });
-  return [...kept, ...lines].join("\n") + "\n";
-}
-
-/**
- * Works out the Vercel API calls that make `desired` true for one scope, given
- * the project's current variables. Development is Preview for branch `main`;
- * production is Production.
- *
- * Vercel only accepts branch-scoped variables on a project connected to a Git
- * repository. Without one (`gitConnected: false`) development is every Preview
- * deployment instead; with no Git connection there are no pull-request
- * previews to keep apart from it.
- *
- * A variable shared with other environments (for example "All Environments")
- * is split: this target is removed from it, keeping its value elsewhere, and a
- * variable for this target alone is created.
- */
-export function planVercel(
-  existing,
-  desired,
-  deployEnv,
-  { gitConnected = true } = {},
-) {
-  const target = deployEnv === "production" ? "production" : "preview";
-  const gitBranch =
-    deployEnv === "production" || !gitConnected ? undefined : "main";
-  const ops = [];
-
-  for (const [key, value] of desired) {
-    const matches = existing.filter(
-      (env) =>
-        env.key === key &&
-        env.target?.includes(target) &&
-        (env.gitBranch || undefined) === gitBranch,
-    );
-    const own = matches.find((env) => env.target.length === 1);
-    for (const shared of matches.filter((env) => env !== own)) {
-      ops.push({
-        op: "untarget",
-        key,
-        id: shared.id,
-        target: shared.target.filter((t) => t !== target),
-        original: shared.target,
-      });
-    }
-    if (own) ops.push({ op: "update", key, id: own.id, value });
-    else ops.push({ op: "create", key, value, target: [target], gitBranch });
-  }
-  return ops;
+export function herokuConfigVars(values, deployEnv) {
+  return {
+    ...Object.fromEntries(only(values, "app")),
+    NEXT_PUBLIC_APP_ENV: deployEnv,
+  };
 }
 
 function input() {
@@ -316,81 +254,13 @@ function syncSupabase(values) {
   );
 }
 
-async function syncVercel(values, deployEnv) {
-  const { VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID } = process.env;
-  const team = VERCEL_ORG_ID?.startsWith("team_")
-    ? `teamId=${encodeURIComponent(VERCEL_ORG_ID)}`
-    : "";
-  const api = async (method, path, body) => {
-    const sep = path.includes("?") ? "&" : "?";
-    const res = await fetch(
-      `https://api.vercel.com${path}${team ? sep + team : ""}`,
-      {
-        method,
-        headers: {
-          Authorization: `Bearer ${VERCEL_TOKEN}`,
-          "Content-Type": "application/json",
-        },
-        body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(20_000),
-      },
-    );
-    if (!res.ok) {
-      // The error body names the problem; it never echoes a value we sent.
-      throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
-    }
-    return res.json();
-  };
-
-  const project = `/v9/projects/${encodeURIComponent(VERCEL_PROJECT_ID)}`;
-  // `link` is the project's Git connection; branch-scoped variables need one.
-  const gitConnected = Boolean((await api("GET", project)).link);
-  const { envs } = await api("GET", `/v10/projects/${VERCEL_PROJECT_ID}/env`);
-  const secretNames = new Set(
-    MANIFEST.filter((e) => e.secret).map((e) => e.name),
+async function syncHeroku(values, deployEnv) {
+  const vars = herokuConfigVars(values, deployEnv);
+  // One PATCH sets them all in a single release, which Heroku builds with.
+  await heroku("PATCH", `${appPath()}/config-vars`, vars);
+  console.log(
+    `Set ${Object.keys(vars).length} config vars on Heroku app ${process.env.HEROKU_APP_NAME}: ${Object.keys(vars).join(", ")}`,
   );
-
-  // A split variable is restored if its replacement can't be created, so this
-  // environment never ends up without it.
-  const split = new Map();
-  for (const op of planVercel(envs, only(values, "app"), deployEnv, {
-    gitConnected,
-  })) {
-    if (op.op === "untarget") {
-      await api("PATCH", `${project}/env/${op.id}`, { target: op.target });
-      split.set(op.key, op);
-      console.log(`  split   ${op.key} (kept for ${op.target.join(", ")})`);
-    } else if (op.op === "update") {
-      await api("PATCH", `${project}/env/${op.id}`, { value: op.value });
-      console.log(`  update  ${op.key}`);
-    } else {
-      try {
-        await api("POST", `/v10/projects/${VERCEL_PROJECT_ID}/env`, {
-          key: op.key,
-          value: op.value,
-          target: op.target,
-          ...(op.gitBranch && { gitBranch: op.gitBranch }),
-          type: secretNames.has(op.key) ? "sensitive" : "encrypted",
-        });
-      } catch (error) {
-        const undo = split.get(op.key);
-        if (undo) {
-          await api("PATCH", `${project}/env/${undo.id}`, {
-            target: undo.original,
-          });
-        }
-        throw error;
-      }
-      console.log(`  create  ${op.key}`);
-    }
-  }
-  const scope =
-    deployEnv === "production"
-      ? "Production"
-      : gitConnected
-        ? "Preview (branch main)"
-        : "Preview (all branches; the project has no Git connection)";
-  console.log(`Vercel ${scope} variables are in sync.`);
 }
 
 async function main() {
@@ -403,18 +273,10 @@ async function main() {
     );
   } else if (command === "supabase") {
     syncSupabase(values);
-  } else if (command === "vercel") {
-    await syncVercel(values, args.deployEnv);
-  } else if (command === "build-env") {
-    const target = args.deployEnv === "production" ? "production" : "preview";
-    const file = `.vercel/.env.${target}.local`;
-    const app = only(values, "app");
-    writeFileSync(file, mergeDotenv(readFileSync(file, "utf8"), app), {
-      mode: 0o600,
-    });
-    console.log(`Wrote ${app.size} app values from GitHub into ${file}.`);
+  } else if (command === "heroku") {
+    await syncHeroku(values, args.deployEnv);
   } else {
-    throw new Error("Usage: sync-env.mjs check|supabase|vercel|build-env");
+    throw new Error("Usage: sync-env.mjs check|supabase|heroku");
   }
 }
 

@@ -526,6 +526,21 @@ BEGIN
         (SELECT provider_history_id FROM public.tenant_email_integrations WHERE id = authz.id('a_email_integration')) = '5000');
 
     -- 15. Scheduler: due retries, watch renewal.
+    -- A watch is renewed once it is 3 days old (Gmail watches last 7 days).
+    DELETE FROM public.email_sync_jobs
+    WHERE integration_id = authz.id('a_email_integration') AND kind = 'watch';
+    UPDATE public.tenant_email_integrations SET watch_expiration = now() + interval '5 days'
+    WHERE id = authz.id('a_email_integration');
+    PERFORM public.email_ingest_schedule();
+    PERFORM authz.check('email: the scheduler leaves a watch under 3 days old alone',
+        NOT EXISTS (SELECT 1 FROM public.email_sync_jobs
+                    WHERE integration_id = authz.id('a_email_integration') AND kind = 'watch'));
+    UPDATE public.tenant_email_integrations SET watch_expiration = now() + interval '3 days 23 hours'
+    WHERE id = authz.id('a_email_integration');
+    PERFORM public.email_ingest_schedule();
+    PERFORM authz.check('email: the scheduler renews a watch once it is 3 days old',
+        EXISTS (SELECT 1 FROM public.email_sync_jobs
+                WHERE integration_id = authz.id('a_email_integration') AND kind = 'watch' AND status = 'pending'));
     UPDATE public.tenant_email_integrations SET watch_expiration = now() + interval '2 hours'
     WHERE id = authz.id('a_email_integration');
     PERFORM public.email_ingest_schedule();

@@ -81,7 +81,7 @@ The videos are `.webm` files in `public/`. If you add or rename one, update this
 | Email      | Gmail API for queued app email, Supabase Auth for its own auth email            |
 | Monitoring | Sentry                                                                          |
 | Testing    | Vitest, SQL authorization suite, Playwright, Argos                              |
-| Hosting    | Vercel for the app, Supabase for the backend                                    |
+| Hosting    | Heroku for the app, Supabase for the backend                                    |
 
 ## Local setup
 
@@ -287,7 +287,7 @@ Every workspace has a unique slug.
 | Platform console | `/platform`       |
 | New workspace    | `/setup`          |
 
-On a real domain, a workspace can also be reached by subdomain (`{slug}.example.com`). Subdomain routing is turned off for `localhost`, `*.vercel.app`, and IP addresses, so use paths there.
+On a real domain, a workspace can also be reached by subdomain (`{slug}.example.com`). Subdomain routing is turned off for `localhost`, `*.vercel.app`, `*.herokuapp.com`, and IP addresses, so use paths there.
 
 `src/proxy.ts` runs on requests and handles routing, session refresh, role checks, maintenance mode, and workspace blocks. The rules live in `src/lib/tenancy.ts`.
 
@@ -724,13 +724,13 @@ Trunk-based. Feature branches merge into `main` through a pull request once CI p
 
 ### Release order
 
-GitHub Actions deploys every merge to `main` to the **development** environment. A release tag (`v1.2.3`) on a commit that has already deployed to development promotes that commit to **production**, after an approval. Each environment has its own Supabase project. Every deploy runs the CI checks, then `supabase db push`, then `supabase functions deploy`, then the app through the Vercel CLI, in that order, because new app code can depend on new database objects. Setup, releasing, hotfixes and rollback are in [docs/deployment.md](docs/deployment.md).
+GitHub Actions deploys every merge to `main` straight to **production**: one Supabase project and one Heroku app. Every deploy runs the CI checks, then `supabase db push`, then `supabase functions deploy`, then the app as a Heroku build, in that order, because new app code can depend on new database objects. Setup and rollback are in [docs/deployment.md](docs/deployment.md).
 
 Migrations recorded as applied don't prove that a function was redeployed. The pipeline deploys every function on each run; check with `supabase functions list` if in doubt.
 
 ### New environment checklist
 
-[docs/deployment.md](docs/deployment.md) covers setting up an environment: the GitHub environment, Vercel variables, the bootstrap workflow for seeds, and the dashboard-only steps (access token hook, Auth URLs, function and Vault secrets, PayPal plans and webhook). After it's up, create a workspace at `/setup`, then test a ticket, an email, and a payment.
+[docs/deployment.md](docs/deployment.md) covers setting up an environment: the GitHub environment, the Heroku apps, the bootstrap workflow for seeds, and the dashboard-only steps (access token hook, Auth URLs, function and Vault secrets, PayPal plans and webhook). After it's up, create a workspace at `/setup`, then test a ticket, an email, and a payment.
 
 ## Operations and troubleshooting
 

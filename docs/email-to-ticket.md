@@ -63,6 +63,10 @@ processor, threading and SQL stay as they are.
 
 ## Behaviour
 
+- **Support address.** Always the connected mailbox with `+servicedesk`:
+  connecting `admin@gmail.com` gives `admin+servicedesk@gmail.com`. Gmail
+  delivers it to the same inbox; the address is set on connect and can't be
+  edited (`supportAlias` in `_shared/email/address.ts`).
 - **What is filed.** Mail to the receiving address in To, Cc or an envelope
   recipient (Delivered-To / X-Original-To, so Bcc and forwarding rules work).
   Comparison is case-insensitive. Gmail's dots and `googlemail.com` are
@@ -139,9 +143,9 @@ provider_message_id)` records each Gmail message once.
   mailbox not synced in 10 minutes. That recovers any notification Pub/Sub
   dropped. If the cursor is older than Gmail's history (about a week), the
   sync falls back to the last two days of inbox mail.
-- **Watch renewal.** Watches expire after 7 days. The scheduler renews any
-  that expire within a day; a failure is logged, shown on the page, and
-  retried hourly.
+- **Watch renewal.** Watches expire after 7 days. The scheduler renews each
+  one once it is 3 days old, so a failed renewal (logged, shown on the page,
+  retried hourly) has 4 days to recover before notifications stop.
 
 ## Configuration
 
@@ -161,8 +165,7 @@ Vercel and the Edge Functions. The channel page shows "not set up" until the
 app has the first five. The webhook refuses every request until the audience
 and service account are set.
 
-Vault secret for the cron (created by **Bootstrap development database**;
-create it by hand in production):
+Vault secret for the cron (created by **Bootstrap database**):
 
 ```sql
 select vault.create_secret('https://<ref>.supabase.co/functions/v1/email-ingest', 'email_ingest_url');

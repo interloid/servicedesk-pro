@@ -724,7 +724,9 @@ $$;
 --     processes due events after reading history)
 --   * reconciliation: a live mailbox not synced for 10 minutes gets a sync,
 --     which recovers notifications Pub/Sub never delivered
---   * a watch that expires within a day (or was never set) gets renewed
+--   * a watch at least 3 days old (or never set) gets renewed. Gmail
+--     watches last 7 days, so renewing at day 3 leaves 4 days of hourly
+--     retries before push notifications stop
 -- Returns how many jobs it queued.
 CREATE OR REPLACE FUNCTION public.email_ingest_schedule()
 RETURNS integer
@@ -773,7 +775,7 @@ BEGIN
     FROM public.tenant_email_integrations i
     WHERE i.status IN ('connected', 'error')
       AND i.refresh_token_encrypted IS NOT NULL
-      AND (i.watch_expiration IS NULL OR i.watch_expiration < now() + interval '1 day')
+      AND (i.watch_expiration IS NULL OR i.watch_expiration < now() + interval '4 days')
       AND NOT EXISTS (
           SELECT 1 FROM public.email_sync_jobs j
           WHERE j.integration_id = i.id

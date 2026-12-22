@@ -104,12 +104,15 @@ const RESERVED_LABELS = new Set([
 ]);
 
 export const IS_LOCAL_HOST = PORTAL_BASE_HOSTNAME === "localhost";
-export const IS_VERCEL_APP_DOMAIN =
-  PORTAL_BASE_HOSTNAME.endsWith(".vercel.app");
+// Hosting providers' shared domains: their subdomains are other people's apps,
+// so a workspace can't have one there.
+export const IS_PLATFORM_APP_DOMAIN =
+  PORTAL_BASE_HOSTNAME.endsWith(".vercel.app") ||
+  PORTAL_BASE_HOSTNAME.endsWith(".herokuapp.com");
 
 export const SUBDOMAIN_ROUTING_AVAILABLE =
   !IS_LOCAL_HOST &&
-  !IS_VERCEL_APP_DOMAIN &&
+  !IS_PLATFORM_APP_DOMAIN &&
   !IPV4_LITERAL.test(PORTAL_BASE_HOSTNAME) &&
   !PORTAL_BASE_HOSTNAME.startsWith("[");
 

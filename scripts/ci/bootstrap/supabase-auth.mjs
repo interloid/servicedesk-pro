@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Supabase Auth settings for a hosted project, applied on every deploy
- * (deploy.yml) and checked by bootstrap-development.yml, through the
+ * (deploy.yml) and checked by bootstrap.yml, through the
  * Management API (GET/PATCH /v1/projects/{ref}/config/auth).
  *
  *   node scripts/ci/bootstrap/supabase-auth.mjs apply    write what differs

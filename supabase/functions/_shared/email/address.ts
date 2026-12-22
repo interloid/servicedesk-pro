@@ -63,6 +63,26 @@ export function sameAddress(a: string, b: string): boolean {
   return canonicalAddress(a) === canonicalAddress(b);
 }
 
+/** The +tag every support address gets: you@gmail.com -> you+servicedesk@gmail.com. */
+export const SUPPORT_ALIAS_TAG = "servicedesk";
+
+/**
+ * The support address for a connected mailbox: the mailbox with
+ * +servicedesk. Gmail (and Google Workspace) delivers it to the same inbox,
+ * and since the +tag must match (see canonicalAddress) only mail sent to the
+ * alias becomes a ticket -- the owner's own mail to the bare address doesn't.
+ * Any existing +tag is replaced.
+ */
+export function supportAlias(mailbox: string): string {
+  const email = normalizeEmail(mailbox);
+  const at = email.lastIndexOf("@");
+  if (at <= 0) return email;
+  const local = email.slice(0, at);
+  const plus = local.indexOf("+");
+  const base = plus === -1 ? local : local.slice(0, plus);
+  return `${base}+${SUPPORT_ALIAS_TAG}${email.slice(at)}`;
+}
+
 /** The mailbox without its +tag: the inbox mail to the address lands in. */
 export function addressBase(value: string): string {
   const canonical = canonicalAddress(value);
